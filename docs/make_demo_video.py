@@ -150,10 +150,17 @@ def main():
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     RENDER_DIR.mkdir(parents=True, exist_ok=True)
     segment_mp4s, durations, rendered = [], [], []
+    voice_wav = ROOT / "samples" / "demo" / "voice_answer.wav"
     for i, spec in enumerate(SEGMENTS):
         frame_png = render_segment(spec, i)
         rendered.append(frame_png)
-        wav_path, duration = ensure_narration(i, spec["narration"], ffmpeg)
+        if i == 2 and voice_wav.exists():
+            # Play the product's own Bulbul answer audio over the voice frame.
+            wav_path = voice_wav
+            with wave.open(str(wav_path)) as wf:
+                duration = wf.getnframes() / wf.getframerate()
+        else:
+            wav_path, duration = ensure_narration(i, spec["narration"], ffmpeg)
         durations.append(duration)
         seg_mp4 = OUT_DIR / f"segment-{i}.mp4"
         run_ffmpeg([

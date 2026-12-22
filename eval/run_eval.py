@@ -59,10 +59,11 @@ def extract_cached(path, cached_only=False):
         "pages_processed": outcome.pages_processed,
     }
     # Only cache successes (a transient failure must never be reused forever),
-    # written atomically via temp file + os.replace.
+    # written atomically via a per-process temp file + os.replace. Language/mode
+    # are the extract_document defaults ("en-IN"/"basic"), fixed for this runner.
     if outcome.status in ("completed", "partially_completed"):
         cache_file.parent.mkdir(parents=True, exist_ok=True)
-        tmp = cache_file.with_suffix(".tmp")
+        tmp = cache_file.with_name(f"{cache_file.stem}.{os.getpid()}.tmp")
         tmp.write_text(json.dumps(payload))
         os.replace(tmp, cache_file)
     return payload, False
@@ -181,7 +182,7 @@ def _messy_cases():
     return cases
 
 
-def run_cases(limit=None, case_ids=None, cached_only=False, out_name="report.json", include_messy=True):
+def run_cases(limit=None, case_ids=None, cached_only=False, out_name="report.json", include_messy=True, fresh=False):
     ground = json.loads((HERE / "ground_truth.json").read_text())
     if include_messy:
         ground = ground + _messy_cases()
@@ -195,7 +196,48 @@ def run_cases(limit=None, case_ids=None, cached_only=False, out_name="report.jso
     total_cost, total_tp, total_fp, total_fn = 0.0, 0, 0, 0
     cache_hits = cache_misses = 0
 
+    # Checkpoint/resume: per-case JSONL appended as cases complete, so a crash
+    # loses at most the in-flight case. --fresh discards it.
+    checkpoint_path = HERE / (Path(out_name).stem + ".checkpoint.jsonl")
+    completed_ids = set()
+    if fresh and checkpoint_path.exists():
+        checkpoint_path.unlink()
+    if checkpoint_path.exists():
+        for line in checkpoint_path.read_text().splitlines():
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            comp = entry.get("comparison") or {}
+            case_id = entry.get("case_id") or comp.get("case_id")
+            if not case_id or case_id in completed_ids:
+                continue
+            if case_ids and case_id not in case_ids:
+                continue
+            completed_ids.add(case_id)
+            comparisons.append(comp)
+            total_cost += float(comp.get("extract_cost_inr") or 0)
+            f = comp.get("findings", {})
+            total_tp += int(f.get("tp") or 0)
+            total_fp += int(f.get("fp") or 0)
+            total_fn += int(f.get("fn") or 0)
+            pred = f.get("pred_rules") or {}
+            matched = f.get("matched_by_rule") or {}
+            expected = entry.get("expected_rules") or {}
+            for rule_id in set(pred) | set(matched) | set(expected):
+                tp_r = int(matched.get(rule_id, 0))
+                per_rule[rule_id]["tp"] += tp_r
+                per_rule[rule_id]["fp"] += int(pred.get(rule_id, 0)) - tp_r
+                per_rule[rule_id]["fn"] += int(expected.get(rule_id, 0)) - tp_r
+            for field, stats in (comp.get("extraction", {}).get("per_field") or {}).items():
+                field_stats[field]["correct"] += int(stats.get("correct") or 0)
+                field_stats[field]["total"] += int(stats.get("total") or 0)
+        if completed_ids:
+            print(f"resuming: {len(completed_ids)} cases loaded from checkpoint", flush=True)
+
     for case in selected:
+        if case["case_id"] in completed_ids:
+            continue
         all_fields, pages = [], 0
         case_error = None
         for doc in case["docs"]:
@@ -232,6 +274,11 @@ def run_cases(limit=None, case_ids=None, cached_only=False, out_name="report.jso
         comparison["extract_cost_inr"] = cost
         comparison["pages_processed"] = pages
         comparisons.append(comparison)
+        with checkpoint_path.open("a") as fh:
+            fh.write(json.dumps({
+                "case_id": case["case_id"], "comparison": comparison,
+                "expected_rules": dict(Counter(e["rule_id"] for e in case.get("expected_findings", []))),
+            }) + "\n")
 
         pred_counter = Counter(f.rule_id for f in result.findings)
         exp_counter = Counter(e["rule_id"] for e in case.get("expected_findings", []))
@@ -307,10 +354,11 @@ def main():
     parser.add_argument("--cached-only", action="store_true", help="never call the API; skip uncached documents")
     parser.add_argument("--out", default="report.json")
     parser.add_argument("--no-messy", action="store_true")
+    parser.add_argument("--fresh", action="store_true", help="discard checkpoint and start over")
     args = parser.parse_args()
     run_cases(
         limit=args.limit, case_ids=args.case_id, cached_only=args.cached_only,
-        out_name=args.out, include_messy=not args.no_messy,
+        out_name=args.out, include_messy=not args.no_messy, fresh=args.fresh,
     )
 
 

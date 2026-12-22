@@ -81,7 +81,13 @@ def _sdk_version():
 @app.get("/health")
 def health():
     config.load_env()
-    return {"ok": True, "sarvam_key_present": config.sarvam_key_present(), "sdk_version": _sdk_version()}
+    return {
+        "ok": True,
+        "db_ok": store.ping(),
+        "sarvam_key_present": config.sarvam_key_present(),
+        "sdk_version": _sdk_version(),
+        "counters": dict(metrics.COUNTERS),
+    }
 
 
 def _count_pdf_pages(data):
@@ -200,6 +206,8 @@ def _finish_pipeline(session_id, all_fields, failures):
 
     start = time.perf_counter()
     explanation, source = prompts.analyze_findings(result, all_fields, sarvam_client.chat)
+    if source == "template":
+        metrics.inc_counter("llm_fallback")
     metrics.record_span(session_id, "llm_analysis", (time.perf_counter() - start) * 1000, {"source": source})
     store.update_session(session_id, status="done", explanation=explanation)
     return explanation
@@ -270,6 +278,36 @@ def get_session(session_id: str):
     return _state_or_404(session_id)
 
 
+@app.get("/sessions/{session_id}/status")
+def session_status(session_id: str):
+    """Lightweight polling endpoint: status + per-document progress only."""
+    state = store.get_session_state(session_id)
+    if state is None:
+        raise HTTPException(404, "Session not found.")
+    return {
+        "id": state["id"],
+        "status": state["status"],
+        "cached_demo": bool(
+            isinstance(state.get("explanation"), dict) and state["explanation"].get("_cached_demo")
+        ),
+        "documents": [
+            {"id": d["id"], "filename": d["filename"], "status": d.get("status"), "doc_type": d.get("doc_type")}
+            for d in state.get("documents", [])
+        ],
+    }
+
+
+@app.delete("/sessions/{session_id}")
+def delete_session(session_id: str, request: Request):
+    _rate_limit(request)
+    if not store.delete_session(session_id):
+        raise HTTPException(404, "Session not found.")
+    import shutil as _shutil
+
+    _shutil.rmtree(config.get_outputs_dir() / session_id, ignore_errors=True)
+    return {"deleted": True, "session_id": session_id}
+
+
 @app.get("/sessions/{session_id}/documents/{doc_id}/file")
 def document_file(session_id: str, doc_id: str):
     """Serve an uploaded/sample document so citation chips can open its source page."""
@@ -296,12 +334,50 @@ def _doc_path(session_id, filename):
     return config.get_outputs_dir() / session_id / filename
 
 
+import hashlib as _hashlib
+import threading as _threading
+
+_EXTRACT_SEM = _threading.BoundedSemaphore(6)
+_HASH_CACHE = {}
+_HASH_LOCK = _threading.Lock()
+
+
 def _extract_one(session_id, doc_row):
     doc_id, filename = doc_row["id"], doc_row["filename"]
+    acquired = False
     try:
+        path = _doc_path(session_id, filename)
+        digest = _hashlib.sha256(Path(path).read_bytes()).hexdigest() if Path(path).exists() else None
+        with _HASH_LOCK:
+            cached = _HASH_CACHE.get(digest) if digest else None
         with metrics.timed_span(session_id, f"extract:{filename}") as meta:
-            outcome = sarvam_client.extract_document(_doc_path(session_id, filename))
+            if cached is not None:
+                outcome = sarvam_client.ExtractOutcome(
+                    job_id=cached["job_id"], status=cached["status"], result=cached["result"],
+                    annotations=cached["annotations"], pages_processed=cached["pages_processed"],
+                )
+                meta["cache"] = "hash-hit"
+            else:
+                if not _EXTRACT_SEM.acquire(timeout=10):
+                    return doc_id, [], {"filename": filename, "message": f"Server busy extracting {filename}. Please retry in a moment."}
+                acquired = True
+                existing = doc_row.get("job_id")
+                outcome = sarvam_client.extract_document(
+                    path,
+                    on_job=lambda jid: store.update_document(doc_id, job_id=jid),
+                    existing_job_id=existing if existing and existing != "cached-demo" else None,
+                )
+                if outcome.status in ("completed", "partially_completed") and digest:
+                    with _HASH_LOCK:
+                        _HASH_CACHE[digest] = {
+                            "job_id": outcome.job_id, "status": outcome.status, "result": outcome.result,
+                            "annotations": outcome.annotations, "pages_processed": outcome.pages_processed,
+                        }
             meta.update({"job_id": outcome.job_id, "status": outcome.status, "pages": outcome.pages_processed})
+        if outcome.status == "timeout":
+            metrics.inc_counter("extract_timeout")
+        elif outcome.status not in ("completed", "partially_completed"):
+            metrics.inc_counter("extract_error")
         cost = round(outcome.pages_processed * config.EXTRACT_INR_PER_PAGE, 2)
         doc_type = outcome.result.get("document_type") or ""
         completed = outcome.status in ("completed", "partially_completed")
@@ -322,6 +398,9 @@ def _extract_one(session_id, doc_row):
         except Exception:
             pass
         return doc_id, [], {"filename": filename, "message": f"Extraction failed for {filename}. Please share a clearer copy."}
+    finally:
+        if acquired:
+            _EXTRACT_SEM.release()
 
 
 def _fields_from_store(session_id, doc_id):
@@ -397,15 +476,35 @@ def run_session(session_id: str, request: Request, background_tasks: BackgroundT
     return {"session_id": session_id, "status": "running"}
 
 
-def _cached_qa_answer():
+def _normalize_question(text):
+    cleaned = re.sub(r"[^\w\s]", " ", (text or "")).lower()
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _cached_qa_answer(question=None):
     meta_path = DEMO_DIR / "voice_cached.json"
     wav_path = DEMO_DIR / "voice_answer.wav"
     if not meta_path.exists() or not wav_path.exists():
         return None
     try:
         meta = json.loads(meta_path.read_text())
+        canned_transcript = meta.get("transcript", "")
+        # Text questions are compared honestly: a different question must not
+        # silently receive the canned answer. Audio clips cannot be compared
+        # without STT (0 credits), so they fall through to the canned pair.
+        if question and _normalize_question(question) != _normalize_question(canned_transcript):
+            return {
+                "transcript": question,
+                "answer_text": (
+                    "Yeh cached demo hai — sirf is pre-recorded sawal ka jawab uplabdh hai: "
+                    f"“{canned_transcript}” Live sawal ke liye API credits chahiye."
+                ),
+                "audio_wav_base64": None,
+                "spans_ms": {},
+                "cached_demo": True,
+            }
         return {
-            "transcript": meta.get("transcript", ""),
+            "transcript": canned_transcript,
             "answer_text": meta.get("answer_text", ""),
             "audio_wav_base64": base64.b64encode(wav_path.read_bytes()).decode(),
             "spans_ms": {},
@@ -419,7 +518,7 @@ def _run_qa(session_id, question=None, audio_bytes=None):
     state = store.get_session_state(session_id)
     if state is None:
         raise HTTPException(404, "Session not found.")
-    cached = _cached_qa_answer() if (
+    cached = _cached_qa_answer(question) if (
         isinstance(state.get("explanation"), dict) and state["explanation"].get("_cached_demo")
     ) else None
     if cached is not None:

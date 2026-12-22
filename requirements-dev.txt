@@ -1,0 +1,5 @@
+# Development/test/eval-only dependencies (runtime deps stay in requirements.txt).
+# requirements.txt currently also carries some of these pins from the freeze;
+# install both files for a full dev checkout.
+pytest==9.2.0
+reportlab==5.1.3

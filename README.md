@@ -48,7 +48,7 @@ cp .env.example .env                 # paste your SARVAM_API_KEY after =
 # open http://127.0.0.1:8000  ->  "Load sample documents" -> "Check my documents"
 ```
 
-Offline tests (zero API credits): `.venv/bin/python -m pytest tests -q` — **45 passed**.
+Offline tests (zero API credits): `.venv/bin/python -m pytest tests -q` — **52 passed**.
 
 Live eval (spends credits; Extract results are cached under `eval/cache/`):
 
@@ -74,7 +74,7 @@ Models used, and why: Document AI Extract (schema'd fields + citations/confidenc
 
 | Measurement | Value |
 |---|---|
-| Offline test suite | 45 passed (`pytest tests -q`) |
+| Offline test suite | 52 passed (`pytest tests -q`) |
 | Demo pipeline (3 sample PDFs, extracted in parallel) | `completed` in 9.7s total; ~8.0–8.1s per 1-page doc; cost ₹3.00 (3 pages × ₹1 basic) |
 | Demo findings | R1 interest mismatch (11.5% vs 14%) — extra interest **₹38,269.80**, citations sanction p.1 + agreement p.1; no other findings |
 | Voice round-trip (live, same session) | STT 0.71s → LLM 0.51s → TTS 2.65s; transcript was the Hinglish question, answer cited both pages and the ₹38,269.80 figure |
@@ -109,5 +109,5 @@ Models used, and why: Document AI Extract (schema'd fields + citations/confidenc
 ## Status
 
 - Phases 0–6 implemented and gated: env/SDK verification, offline core (calculator/normalize/rules/findings/store, 20 tests), live Document AI pipeline, synthetic eval set (12 scenarios × 2 variants = 24 cases, 50 PDFs + ground truth), LLM narration with citation validator + template fallback, full UI, voice pipeline (mocked tests + one live round-trip).
-- Phase 7: eval runner implemented with caching; **full 24-case live run completed under schema v1** (metrics above; `eval/report.json`). Schema v2 afterwards added `rent_period_months`, `rent_for_period_inr`, `amount_received_inr`, `balance_due_inr`, deterministic monthly derivation in normalization, and an R11 balance-due info rule — verified live on a real multi-month receipt sample plus unit tests (45 passed) and a **schema-v2 cached rerun: 16/16 cases perfect (264/264 fields, P/R/F1 1.00; `eval/report-v2-partial.json`)** — the remaining 8 cases + 2 messy probes are uncached and pending API credits (the key hit HTTP 402 mid-rerun; see Limitations) and a rent_clean regression check.
+- Phase 7: eval runner implemented with caching; **full 24-case live run completed under schema v1** (metrics above; `eval/report.json`). Schema v2 afterwards added `rent_period_months`, `rent_for_period_inr`, `amount_received_inr`, `balance_due_inr`, deterministic monthly derivation in normalization, and an R11 balance-due info rule — verified live on a real multi-month receipt sample plus unit tests (52 passed) and a **schema-v2 cached rerun: 16/16 cases perfect (264/264 fields, P/R/F1 1.00; `eval/report-v2-partial.json`)** — the remaining 8 cases + 2 messy probes are uncached and pending API credits (the key hit HTTP 402 mid-rerun; see Limitations) and a rent_clean regression check.
 - Phase 8: this README, `docs/PORTFOLIO.md` (one-pager), `docs/TUTORIAL.md` (draft post), and the guided demo video (`docs/demo/fineprint-doctor-demo.mp4` + `demo.gif`, generator in `docs/make_demo_video.py`). The GitHub repo is public and pushed; `.env`, `.venv/`, `outputs/`, `eval/cache/` and `eval/cases/` remain gitignored and uncommitted.

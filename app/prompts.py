@@ -86,7 +86,10 @@ _CURRENCY_RE = [
     r"(?i)(?:Rs\.?|INR)\s*(\d[\d,]*(?:\.\d+)?)",
     r"(?i)(\d[\d,]*(?:\.\d+)?)\s*(?:rupees?|rupaye|lakh|lakhs|crore|crores)\b",
 ]
-_PERCENT_RE = r"(?i)(\d[\d,]*(?:\.\d+)?)\s*(?:%|percent)"
+_PERCENT_RE = r"(?i)(\d[\d,]*(?:\.\d+)?)\s*(?:%|percent|pratishat|प्रतिशत)"
+_WORD_MAGNITUDE_RE = re.compile(
+    r"(?i)\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|ek|do|teen|chaar|paanch|chhah|saat|aath|nau|das|gyaarah|baarah|bees|tees|chaalees|pachaas|saath|eighty|nabbey|nauve|sau)\s+(hazaar|hazaaar|thousand|lakh|lakhs|crore|crores)\b"
+)
 
 
 def _norm_number(token):
@@ -173,7 +176,23 @@ def analysis_allowed_sets(payload):
 
 def validate_figures(text, money_allowed, percent_allowed):
     money, percent = _classified_figures(text or "")
-    return money <= money_allowed and percent <= percent_allowed
+    if not (money <= money_allowed and percent <= percent_allowed):
+        return False
+    if _WORD_MAGNITUDE_RE.search(text or ""):
+        return False
+    # Bare large numbers (no ₹/Rs/% marker) must still trace to the payload:
+    # page numbers are small, but a bare 99999 is an invented amount.
+    for token in re.findall(r"\d[\d,]*(?:\.\d+)?", text or ""):
+        normalized = _norm_number(token)
+        if normalized is None:
+            continue
+        try:
+            value = Decimal(normalized)
+        except InvalidOperation:
+            continue
+        if value >= 1000 and normalized not in money_allowed and normalized not in percent_allowed:
+            return False
+    return True
 
 
 def template_explanation(findings_result):

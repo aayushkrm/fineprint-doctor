@@ -180,19 +180,28 @@ function renderState(state) {
   renderMetrics(state);
 }
 
+let pollInFlight = false;
+
 async function pollSession() {
-  if (!sessionId) return;
+  if (!sessionId || pollInFlight) return;
+  pollInFlight = true;
   try {
-    const state = await fetchJson(`/sessions/${sessionId}`);
-    renderState(state);
-    if (state.status === "done" || state.status === "failed") {
+    const status = await fetchJson(`/sessions/${sessionId}/status`);
+    if (status.status === "done" || status.status === "failed") {
+      const state = await fetchJson(`/sessions/${sessionId}`);
+      renderState(state);
       clearInterval(pollTimer);
       pollTimer = null;
       $("check").disabled = false;
       setStatus(state.status === "done" ? "Check complete." : "Check failed — see findings for what could not be read.");
+    } else {
+      $("cached-badge").hidden = !status.cached_demo;
+      renderDocuments({ status: status.status, documents: status.documents });
     }
   } catch (err) {
     setStatus(`Could not load session: ${err.message}`);
+  } finally {
+    pollInFlight = false;
   }
 }
 

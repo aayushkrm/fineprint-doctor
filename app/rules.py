@@ -187,6 +187,7 @@ def evaluate(field_values):
                 "Please confirm what type of document this is, and share a clearer copy if possible.",
             )
 
+    r1_fired = False
     # R1 interest-rate mismatch
     s_rate, a_rate = _get(sanction, "interest_rate_percent_per_annum"), _get(agreement, "interest_rate_percent_per_annum")
     if s_rate and a_rate:
@@ -206,6 +207,7 @@ def evaluate(field_values):
                 impact, [_citation(s_rate), _citation(a_rate)],
                 f"Please confirm in writing whether the interest rate is {_fmt_pct(s_val)} (sanction letter) or {_fmt_pct(a_val)} (loan agreement), and honour the sanctioned rate.",
             )
+            r1_fired = True
 
     # R2 principal mismatch
     s_principal, a_principal = _get(sanction, "principal_amount_inr"), _get(agreement, "principal_amount_inr")
@@ -229,6 +231,11 @@ def evaluate(field_values):
         if subject is None or sanction is None:
             continue
         for field_name, label, is_inr in fee_fields:
+            # Dedupe: late-fee/prepayment hidden terms in the agreement are
+            # reported once by R9; R3 covers processing fees everywhere and
+            # late/prepayment fees appearing in a bank statement.
+            if subject_name == "loan agreement" and field_name in ("late_fee_inr", "prepayment_penalty_percent"):
+                continue
             subject_fv = _get(subject, field_name)
             sanction_fv = sanction["fields"].get(field_name)
             if subject_fv and (sanction_fv is None or sanction_fv.value is None) and _dec(subject_fv.value) is not None:
@@ -286,10 +293,18 @@ def evaluate(field_values):
             diff = abs(stated - recomputed)
             if diff > max(stated * Decimal("0.01"), Decimal("500")):
                 tenure = _dec(t_fv.value)
+                # Single impact owner: when R1 already priced the rate gap over
+                # the tenure, R4 reports the EMI discrepancy without re-counting
+                # the same interest in the total.
+                r4_impact = None if r1_fired else diff * tenure
+                counted_txt = (
+                    " This amount is already counted in the interest-rate finding above, so it is not added again in the total."
+                    if r1_fired else ""
+                )
                 add(
                     "R4", "high", "EMI does not match the loan numbers",
-                    f"In the {doc_name}, the stated EMI is {_fmt_money(stated)} but the principal, rate and tenure work out to {_fmt_money(recomputed)}. The monthly difference over {int(tenure)} months is {_fmt_money(diff * tenure)}. Please ask the lender to confirm the correct EMI in writing.",
-                    diff * tenure, [_citation(e_fv), _citation(p_fv), _citation(r_fv), _citation(t_fv)],
+                    f"In the {doc_name}, the stated EMI is {_fmt_money(stated)} but the principal, rate and tenure work out to {_fmt_money(recomputed)}. The monthly difference over {int(tenure)} months is {_fmt_money(diff * tenure)}.{counted_txt} Please ask the lender to confirm the correct EMI in writing.",
+                    r4_impact, [_citation(e_fv), _citation(p_fv), _citation(r_fv), _citation(t_fv)],
                     "Please confirm in writing the correct EMI, since the stated EMI does not match the principal, interest rate and tenure in the document.",
                 )
 

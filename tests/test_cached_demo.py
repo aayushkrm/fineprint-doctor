@@ -36,12 +36,22 @@ def test_cached_demo_qa_makes_no_api_calls(cached_session, monkeypatch):
     monkeypatch.setattr(sarvam_client, "transcribe", boom)
     monkeypatch.setattr(sarvam_client, "speak", boom)
     client, session_id = cached_session
-    resp = client.post("/text/ask", json={"session_id": session_id, "question": "kitna extra hai?"})
+    # Matching the canned transcript returns the canned audio answer.
+    resp = client.post(
+        "/text/ask",
+        json={"session_id": session_id, "question": "मुझे कितना ब्याज अतिरिक्त देना होगा?"},
+    )
     assert resp.status_code == 200
     body = resp.json()
     assert body["cached_demo"] is True
     assert body["answer_text"]
     assert body["audio_wav_base64"]
+    # A different question gets an honest cached-demo notice, never a fake answer.
+    resp = client.post("/text/ask", json={"session_id": session_id, "question": "kitna extra hai?"})
+    body = resp.json()
+    assert body["cached_demo"] is True
+    assert "cached demo" in body["answer_text"]
+    assert body["audio_wav_base64"] is None
 
 
 def test_oversized_page_count_pdf_rejected():

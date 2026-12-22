@@ -84,7 +84,8 @@ def test_r3_and_r9_hidden_fees_and_terms():
         a_extra={"processing_fee_inr": 7500, "late_fee_inr": 500, "prepayment_penalty_percent": 2},
     )
     counts = Counter(rule_ids(fields))
-    assert counts["R3"] == 3  # processing, late, prepayment vs sanction letter
+    # Deduped: R3 reports the processing fee; R9 reports late/prepayment terms.
+    assert counts["R3"] == 1
     assert counts["R9"] == 2  # late + prepayment terms
     for finding in evaluate(fields):
         assert finding.severity in ("high", "medium")
@@ -92,8 +93,19 @@ def test_r3_and_r9_hidden_fees_and_terms():
     assembled = findings.assemble(fields)
     assert assembled.total_impact_inr == Decimal("8000")
     r3_impacts = [f.impact_inr for f in assembled.findings if f.rule_id == "R3"]
-    assert r3_impacts.count(Decimal("7500")) == 1
-    assert r3_impacts.count(None) == 2  # late + prepayment are info-only here
+    assert r3_impacts == [Decimal("7500.00")] or r3_impacts == [Decimal("7500")]
+
+
+def test_r1_r4_no_double_count_when_rate_gap_priced():
+    # Agreement states 14% but its EMI was computed at the sanctioned 11.5%.
+    fields = loan_pair(s_rate=11.5, a_rate=14, a_emi=10996.30)
+    found = evaluate(fields)
+    assert {f.rule_id for f in found} == {"R1", "R4"}
+    r1 = [f for f in found if f.rule_id == "R1"][0]
+    r4 = [f for f in found if f.rule_id == "R4"][0]
+    assert r1.impact_inr == Decimal("38269.80")
+    assert r4.impact_inr is None  # same interest, already counted in R1
+    assert findings.assemble(fields).total_impact_inr == Decimal("38269.80")
 
 
 def test_r4_checks_both_documents_not_just_first():

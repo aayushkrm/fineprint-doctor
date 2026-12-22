@@ -90,6 +90,13 @@ def test_classified_validator_rejects_tenure_as_money_and_invented_figures():
     assert not validate_figures("Total asar 12 percent hai", money, percent)
     # Grounded figures pass.
     assert validate_figures("Asar ₹38,269.80 hai, rate 14% hai", money, percent)
+    # Bare large numbers and word-number magnitudes cannot smuggle figures.
+    assert not validate_figures("extra 99999 hoga", money, percent)
+    assert not validate_figures("nabbey hazaar rupaye lagenge", money, percent)
+    assert not validate_figures("ninety thousand rupees", money, percent)
+    # Hindi percent word is classified like %.
+    assert validate_figures("rate 14 pratishat hai", money, percent)
+    assert not validate_figures("rate 99 pratishat hai", money, percent)
 
 
 def test_voice_answer_validates_numbers_and_falls_back(monkeypatch):

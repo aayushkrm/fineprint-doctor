@@ -4,7 +4,7 @@ Concise answers I should be able to give confidently, each tied to a real decisi
 
 ## 60-second pitch
 
-“FinePrint Doctor cross-checks Indian loan/rent documents against *each other*. Sarvam Document AI extracts fields with page citations; deterministic Python rules — not an LLM — calculate the rupee impact of every mismatch; a validated LLM narration explains it in Hinglish; and you can ask follow-ups by voice (Saaras → conversations model → Bulbul) grounded only in that cited data. It’s evaluated on a 24-case synthetic harness: 376/376 fields, finding precision/recall 1.00, with measured latency and cost per call.”
+“FinePrint Doctor cross-checks Indian loan/rent documents against *each other*. Sarvam Document AI extracts fields with page citations; deterministic Python rules — not an LLM — calculate the rupee impact of every mismatch; a validated LLM narration explains it in Hinglish; and you can ask follow-ups by voice (Saaras → conversations model → Bulbul) grounded only in that cited data. It’s evaluated on a 24-case synthetic harness: 376/376 fields, finding precision/recall 1.00, with measured latency and cost per call.” (Eval headline is schema v1; schema-v2 cached rerun: 16/16 loan cases perfect, remaining cases pending credits.)
 
 ## Why split deterministic code and the LLM?
 

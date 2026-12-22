@@ -21,7 +21,7 @@ job = client.doc_ai.extract(
 
 ## Eval, not vibes
 
-I generated 24 synthetic cases (12 scenarios × 2 layouts, plus a faded-scan edge case) with planted traps and ground truth, then ran the full pipeline live: **376/376 extracted fields correct, findings precision/recall/F1 = 1.00, ₹50 total extraction cost, extract p50 4.3s**. Results are cached per (file, schema) hash so re-runs don’t re-spend credits. Two honesty caveats: the cases are my own clean 1-page documents, and a real multi-month template receipt I tested afterwards exposed a schema gap (no period/received/balance fields) — now fixed with deterministic derivation (rent-for-period ÷ months) in schema v2.
+I generated 24 synthetic cases (12 scenarios × 2 layouts, plus a faded-scan edge case) with planted traps and ground truth, then ran the full pipeline live: **376/376 extracted fields correct, findings precision/recall/F1 = 1.00, ₹50 total extraction cost, extract p50 4.3s** (schema v1; the schema-v2 cached rerun is 16/16 loan cases perfect so far, with rent/messy cases pending credits). Results are cached per (file, schema) hash so re-runs don’t re-spend credits. Two honesty caveats: the cases are my own clean 1-page documents, and a real multi-month template receipt I tested afterwards exposed a schema gap (no period/received/balance fields) — now fixed with deterministic derivation (rent-for-period ÷ months) in schema v2.
 
 ## Hardest bug
 

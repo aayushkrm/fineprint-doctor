@@ -12,7 +12,7 @@ from .config import BASE_DIR, get_db_path
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions(
-    id TEXT PRIMARY KEY, created_at TEXT, status TEXT, explanation_json TEXT
+    id TEXT PRIMARY KEY, created_at TEXT, status TEXT, explanation_json TEXT, claimed_at TEXT
 );
 CREATE TABLE IF NOT EXISTS documents(
     id TEXT PRIMARY KEY, session_id TEXT REFERENCES sessions(id), filename TEXT,
@@ -55,6 +55,13 @@ def _connect(db_path=None):
     with _init_lock:
         if key not in _initialized_paths:
             conn.executescript(SCHEMA)
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()]
+            if "claimed_at" not in cols:
+                conn.execute("ALTER TABLE sessions ADD COLUMN claimed_at TEXT")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_documents_session ON documents(session_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_fields_doc ON field_values(doc_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_spans_session ON spans(session_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_findings_session ON findings(session_id)")
             conn.commit()
             _initialized_paths.add(key)
     return conn
@@ -64,19 +71,62 @@ def claim_session(session_id, db_path=None):
     """Atomically claim a pending/failed session for a pipeline run."""
     with closing(_connect(db_path)) as conn:
         cur = conn.execute(
-            "UPDATE sessions SET status='running' WHERE id=? AND status IN ('pending','failed')",
-            (session_id,),
+            "UPDATE sessions SET status='running', claimed_at=? WHERE id=? AND status IN ('pending','failed')",
+            (_now(), session_id),
         )
         conn.commit()
         return cur.rowcount == 1
 
 
-def reset_stale_running(db_path=None):
-    """Reset sessions stranded in 'running' (e.g. process died) to 'failed'."""
+def reset_stale_running(db_path=None, max_age_seconds=1800):
+    """Reset long-stranded 'running' sessions to 'failed'.
+
+    Fresh claims (another worker mid-pipeline) are left alone; only rows
+    claimed longer ago than max_age_seconds — or legacy rows with no
+    claimed_at — are reclaimed.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    cutoff = (datetime.now(timezone.utc) - timedelta(seconds=max_age_seconds)).isoformat()
     with closing(_connect(db_path)) as conn:
-        cur = conn.execute("UPDATE sessions SET status='failed' WHERE status='running'")
+        cur = conn.execute(
+            "UPDATE sessions SET status='failed' WHERE status='running' "
+            "AND (claimed_at IS NULL OR claimed_at < ?)",
+            (cutoff,),
+        )
         conn.commit()
         return cur.rowcount
+
+
+def ping(db_path=None):
+    try:
+        with closing(_connect(db_path)) as conn:
+            conn.execute("SELECT 1").fetchone()
+        return True
+    except Exception:
+        return False
+
+
+def delete_session(session_id, db_path=None):
+    """Delete a session and all its rows. Returns True if it existed."""
+    with closing(_connect(db_path)) as conn:
+        row = conn.execute("SELECT id FROM sessions WHERE id=?", (session_id,)).fetchone()
+        if row is None:
+            return False
+        conn.execute(
+            "DELETE FROM spans WHERE session_id=?", (session_id,)
+        )
+        conn.execute(
+            "DELETE FROM findings WHERE session_id=?", (session_id,)
+        )
+        conn.execute(
+            "DELETE FROM field_values WHERE doc_id IN (SELECT id FROM documents WHERE session_id=?)",
+            (session_id,),
+        )
+        conn.execute("DELETE FROM documents WHERE session_id=?", (session_id,))
+        conn.execute("DELETE FROM sessions WHERE id=?", (session_id,))
+        conn.commit()
+        return True
 
 
 def create_session(db_path=None):

@@ -5,6 +5,14 @@ import time
 from contextlib import contextmanager
 
 
+COUNTERS = {"extract_timeout": 0, "extract_error": 0, "llm_fallback": 0, "span_store_errors": 0}
+
+
+def inc_counter(name, n=1):
+    if name in COUNTERS:
+        COUNTERS[name] += n
+
+
 def record_span(session_id, stage, duration_ms, meta=None):
     payload = {
         "session_id": session_id,
@@ -16,8 +24,10 @@ def record_span(session_id, stage, duration_ms, meta=None):
         from . import store
 
         store.record_span(session_id, stage, duration_ms, payload["meta"])
-    except Exception:
-        pass  # metrics must never crash the pipeline
+    except Exception as exc:
+        # Never crash the pipeline, but never silently drop either.
+        inc_counter("span_store_errors")
+        print(f"metrics store failed stage={stage} error={type(exc).__name__}: {exc}", flush=True)
     print(json.dumps(payload, default=str), flush=True)
 
 
@@ -27,6 +37,9 @@ def timed_span(session_id, stage, meta=None):
     start = time.perf_counter()
     try:
         yield meta
+    except Exception as exc:
+        meta["error"] = f"{type(exc).__name__}: {exc}"
+        raise
     finally:
         record_span(session_id, stage, (time.perf_counter() - start) * 1000, meta)
 

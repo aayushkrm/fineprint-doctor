@@ -22,8 +22,17 @@ def build_context(state):
                 "filename": (fv.get("sources") or [{}])[0].get("filename", "") if fv.get("sources") else "",
             }
         )
+    findings = []
+    for finding in state.get("findings", []):
+        item = dict(finding)
+        item["citations"] = [
+            {k: c.get(k) for k in ("filename", "page_num", "field", "bbox_norm")}
+            if isinstance(c, dict) else c
+            for c in (item.get("citations") or [])
+        ]
+        findings.append(item)
     return {
-        "findings": state.get("findings", []),
+        "findings": findings,
         "total_impact_inr": state.get("total_impact_inr"),
         "lender_questions": state.get("lender_questions", []),
         "field_values": fields,

@@ -48,36 +48,66 @@ def get_client():
     return _client
 
 
-def extract_document(file_path, language="en-IN", mode="basic"):
-    """Submit ONE document per job, poll to terminal, fetch results."""
+def _poll_job(client, job_id, deadline):
+    """Poll to a terminal status; tolerate transient errors with backoff."""
+    terminal = {"completed", "partially_completed", "failed", "rejected"}
+    status, attempt = "pending", 0
+    wait = float(config.EXTRACT_POLL_INTERVAL_S)
+    while time.time() < deadline:
+        try:
+            st = client.doc_ai.get_status(job_id=job_id)
+            status = st.status
+            attempt = 0
+            wait = float(config.EXTRACT_POLL_INTERVAL_S)
+        except Exception as exc:
+            status_code = getattr(exc, "status_code", None)
+            if status_code in (400, 401, 403, 404, 402):
+                raise
+            attempt += 1
+            wait = min(30.0, wait * 2)
+            time.sleep(wait)
+            continue
+        if status in terminal:
+            return status
+        time.sleep(wait)
+    return "timeout"
+
+
+def extract_document(file_path, language="en-IN", mode="basic", on_job=None, existing_job_id=None):
+    """Submit ONE document per job (or resume an existing job), poll, fetch.
+
+    `on_job(job_id)` is invoked immediately after submit so the caller can
+    persist the job id — a crash/retry then resumes polling instead of paying
+    for a duplicate extraction. Transient poll errors retry with backoff
+    inside the overall deadline; permanent auth/payment errors propagate.
+    """
     path = Path(file_path)
     mime = _MIME.get(path.suffix.lower(), "application/pdf")
     client = get_client()
-    with open(path, "rb") as f:
-        job = client.doc_ai.extract(
-            file=[(path.name, f, mime)],
-            schema=json.dumps(EXTRACT_SCHEMA),
-            language=language,
-            mode=mode,
-        )
-    terminal = {"completed", "partially_completed", "failed", "rejected"}
-    deadline = time.time() + config.EXTRACT_TIMEOUT_S
-    status = "pending"
-    while time.time() < deadline:
-        st = client.doc_ai.get_status(job_id=job.job_id)
-        status = st.status
-        if status in terminal:
-            break
-        time.sleep(config.EXTRACT_POLL_INTERVAL_S)
+    if existing_job_id:
+        job_id = existing_job_id
     else:
-        return ExtractOutcome(job.job_id, "timeout", {}, {}, 0)
+        with open(path, "rb") as f:
+            job = client.doc_ai.extract(
+                file=[(path.name, f, mime)],
+                schema=json.dumps(EXTRACT_SCHEMA),
+                language=language,
+                mode=mode,
+            )
+        job_id = job.job_id
+        if on_job:
+            on_job(job_id)
+    deadline = time.time() + config.EXTRACT_TIMEOUT_S
+    status = _poll_job(client, job_id, deadline)
+    if status == "timeout":
+        return ExtractOutcome(job_id, "timeout", {}, {}, 0)
     if status not in ("completed", "partially_completed"):
-        return ExtractOutcome(job.job_id, status, {}, {}, 0)
-    res = client.doc_ai.get_results(job_id=job.job_id)
+        return ExtractOutcome(job_id, status, {}, {}, 0)
+    res = client.doc_ai.get_results(job_id=job_id)
     usage = getattr(res, "usage", None)
     pages = int(getattr(usage, "pages_processed", 0) or 0) if usage else 0
     return ExtractOutcome(
-        job_id=job.job_id,
+        job_id=job_id,
         status=status,
         result=res.result or {},
         annotations=res.annotations or {},

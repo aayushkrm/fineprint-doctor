@@ -240,14 +240,6 @@
     ],
     "expected_findings": [
       {
-        "rule_id": "R3",
-        "impact_inr": null
-      },
-      {
-        "rule_id": "R3",
-        "impact_inr": null
-      },
-      {
         "rule_id": "R9",
         "impact_inr": "500"
       },
