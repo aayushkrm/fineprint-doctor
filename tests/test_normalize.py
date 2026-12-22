@@ -90,6 +90,25 @@ def test_derived_monthly_rent_not_overriding_direct_value():
     assert fields["monthly_rent_inr"].value == 31000
 
 
+def test_numeric_coercion_and_junk_handling():
+    result = {
+        "document_type": "sanction_letter",
+        "principal_amount_inr": "₹5,00,000",
+        "interest_rate_percent_per_annum": "11.5%",
+        "emi_inr": "N/A",
+    }
+    annotations = {
+        "principal_amount_inr": {"confidence": 0.9, "sources": [{"page_num": 1, "filename": "x.pdf"}]},
+        "interest_rate_percent_per_annum": {"confidence": 0.9, "sources": []},
+        "emi_inr": {"confidence": 0.9, "sources": []},
+    }
+    fields = _by_field(normalize_result("doc6", result, annotations, filename="x.pdf"))
+    assert fields["principal_amount_inr"].value == 500000.0
+    assert fields["interest_rate_percent_per_annum"].value == 11.5
+    assert fields["emi_inr"].value is None
+    assert fields["emi_inr"].status == "missing"
+
+
 def test_derived_monthly_rent_low_confidence_and_zero_months():
     low = _period_fields(None, 180000, 6, months_conf=0.5)
     assert low["monthly_rent_inr"].status == "low_confidence"

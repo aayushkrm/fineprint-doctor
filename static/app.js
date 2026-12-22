@@ -105,6 +105,7 @@ function renderFindings(state) {
       const label = cite.page_num ? `${name} p.${cite.page_num}` : name;
       if (cite.doc_id) {
         const link = el("a", "citation", label);
+        if (cite.bbox_norm) link.title = `Location on page: ${cite.bbox_norm.map((n) => Number(n).toFixed(3)).join(", ")}`;
         link.href = `/sessions/${state.id}/documents/${cite.doc_id}/file#page=${cite.page_num || 1}`;
         link.target = "_blank";
         link.rel = "noopener";
@@ -158,8 +159,9 @@ function renderMetrics(state) {
     const ul = el("ul", "plain-list");
     for (const stage of stages) {
       const s = summary[stage];
+      const indicative = s.count < 5 ? " (indicative, small sample)" : "";
       ul.appendChild(el("li", null,
-        `${stage}: p50 ${formatMs(s.p50_ms)}, p95 ${formatMs(s.p95_ms)} (${s.count} runs)`));
+        `${stage}: p50 ${formatMs(s.p50_ms)}, p95 ${formatMs(s.p95_ms)} (${s.count} runs${indicative})`));
     }
     box.appendChild(ul);
   }
@@ -172,6 +174,7 @@ function renderMetrics(state) {
 }
 
 function renderState(state) {
+  $("cached-badge").hidden = !state.cached_demo;
   renderDocuments(state);
   renderFindings(state);
   renderMetrics(state);
@@ -218,6 +221,30 @@ $("load-sample").addEventListener("click", async () => {
     $("check").disabled = false;
     setStatus(`Could not load samples: ${err.message}`);
   }
+});
+
+$("load-cached").addEventListener("click", async () => {
+  try {
+    $("check").disabled = true;
+    setStatus("Loading cached demo data (no API calls)…");
+    const created = await fetchJson("/sessions/sample?mode=cached", { method: "POST" });
+    sessionId = created.session_id;
+    $("cached-badge").hidden = !created.cached_demo;
+    setStatus("Cached demo loaded — findings below are precomputed from a real extraction. Ask a question by voice or text.");
+    await pollSession();
+  } catch (err) {
+    $("check").disabled = false;
+    setStatus(`Could not load cached demo: ${err.message}`);
+  }
+});
+
+$("send-voice-file").addEventListener("click", async () => {
+  const input = $("voice-file");
+  if (!input.files || !input.files[0]) {
+    $("voice-status").textContent = "Choose an audio clip first.";
+    return;
+  }
+  await askVoice(input.files[0]);
 });
 
 $("check").addEventListener("click", async () => {

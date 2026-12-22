@@ -77,13 +77,13 @@ SEGMENTS = [
     {
         "frame": "03-voice.png",
         "title": "3 · Ask by voice, in Hinglish",
-        "caption": "Spoken answer grounded only in extracted, cited data — with live stage timings.",
+        "caption": "A real WebM voice clip: transcribed, answered only from cited data, spoken back.",
         "narration": "Ask by voice in Hinglish. The answer is grounded only in the extracted, cited data, and spoken back to you.",
     },
     {
         "frame": None,
         "title": "Measured, not claimed.",
-        "caption": "Eval 376/376 fields · P/R/F1 1.00 (24 cases) — Voice STT 0.7s · LLM 0.5s · TTS 2.6s — Ask the lender, in writing, before you sign.",
+        "caption": "Eval schema-v1: 376/376 fields, P/R/F1 1.00 (24 cases). Schema-v2 cached rerun: 16/16 perfect, remainder pending credits. Voice: STT 0.7s · LLM 0.5s · TTS 2.6s. Ask the lender, in writing, before you sign.",
         "narration": "Every number traces to a citation, and latency and cost are measured live. FinePrint Doctor: ask the lender, in writing, before you sign.",
     },
 ]

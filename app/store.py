@@ -1,6 +1,7 @@
 """SQLite persistence via stdlib sqlite3. Money stored as TEXT (Decimal strings)."""
 import json
 import sqlite3
+import threading
 import uuid
 from contextlib import closing
 from datetime import datetime, timezone
@@ -38,14 +39,44 @@ def _now():
     return datetime.now(timezone.utc).isoformat()
 
 
+_initialized_paths = set()
+_init_lock = threading.Lock()
+
+
 def _connect(db_path=None):
     path = Path(db_path) if db_path else get_db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path), timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.executescript(SCHEMA)
-    conn.commit()
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    key = str(path.resolve())
+    with _init_lock:
+        if key not in _initialized_paths:
+            conn.executescript(SCHEMA)
+            conn.commit()
+            _initialized_paths.add(key)
     return conn
+
+
+def claim_session(session_id, db_path=None):
+    """Atomically claim a pending/failed session for a pipeline run."""
+    with closing(_connect(db_path)) as conn:
+        cur = conn.execute(
+            "UPDATE sessions SET status='running' WHERE id=? AND status IN ('pending','failed')",
+            (session_id,),
+        )
+        conn.commit()
+        return cur.rowcount == 1
+
+
+def reset_stale_running(db_path=None):
+    """Reset sessions stranded in 'running' (e.g. process died) to 'failed'."""
+    with closing(_connect(db_path)) as conn:
+        cur = conn.execute("UPDATE sessions SET status='failed' WHERE status='running'")
+        conn.commit()
+        return cur.rowcount
 
 
 def create_session(db_path=None):
@@ -130,6 +161,8 @@ def save_fields(doc_id, field_values, db_path=None):
             )
         )
     with closing(_connect(db_path)) as conn:
+        # Idempotent per document: a retry replaces prior rows, never duplicates.
+        conn.execute("DELETE FROM field_values WHERE doc_id = ?", (doc_id,))
         conn.executemany(
             "INSERT INTO field_values(doc_id, field, value_json, confidence, status, sources_json) "
             "VALUES (?, ?, ?, ?, ?, ?)",
@@ -189,13 +222,15 @@ def list_documents(session_id, db_path=None):
 def list_field_values(session_id, db_path=None):
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(
-            "SELECT fv.* FROM field_values fv JOIN documents d ON fv.doc_id = d.id "
+            "SELECT fv.*, d.doc_type AS doc_doc_type FROM field_values fv "
+            "JOIN documents d ON fv.doc_id = d.id "
             "WHERE d.session_id = ? ORDER BY fv.id",
             (session_id,),
         ).fetchall()
     out = []
     for r in rows:
         d = dict(r)
+        d["doc_type"] = d.pop("doc_doc_type", "") or ""
         try:
             d["value"] = json.loads(d.pop("value_json"))
         except (TypeError, json.JSONDecodeError):

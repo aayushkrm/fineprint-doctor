@@ -71,12 +71,33 @@ def build_analysis_payload(findings_result, field_values):
     }
 
 
+MONEY_FIELDS = {
+    "principal_amount_inr", "processing_fee_inr", "late_fee_inr", "emi_inr",
+    "monthly_rent_inr", "security_deposit_inr", "total_charges_inr",
+    "rent_for_period_inr", "amount_received_inr", "balance_due_inr",
+}
+PERCENT_FIELDS = {
+    "interest_rate_percent_per_annum", "prepayment_penalty_percent",
+    "escalation_percent_per_annum",
+}
+
+_CURRENCY_RE = [
+    r"₹\s*(\d[\d,]*(?:\.\d+)?)",
+    r"(?i)(?:Rs\.?|INR)\s*(\d[\d,]*(?:\.\d+)?)",
+    r"(?i)(\d[\d,]*(?:\.\d+)?)\s*(?:rupees?|rupaye|lakh|lakhs|crore|crores)\b",
+]
+_PERCENT_RE = r"(?i)(\d[\d,]*(?:\.\d+)?)\s*(?:%|percent)"
+
+
 def _norm_number(token):
     try:
         value = Decimal(str(token).replace(",", ""))
     except (InvalidOperation, ValueError):
         return None
     return format(value.normalize(), "f")
+
+
+normalize_number = _norm_number
 
 
 def allowed_numbers(payload):
@@ -91,22 +112,68 @@ def allowed_numbers(payload):
 
 def _figures_in_text(text):
     figures = []
-    patterns = [
-        r"₹\s*(\d[\d,]*(?:\.\d+)?)",
-        r"(\d[\d,]*(?:\.\d+)?)\s*(?:%|percent)",
-        r"(?:Rs\.?|INR)\s*(\d[\d,]*(?:\.\d+)?)",
-    ]
-    for pattern in patterns:
-        figures.extend(re.findall(pattern, text))
+    for pattern in _CURRENCY_RE + [_PERCENT_RE]:
+        figures.extend(re.findall(pattern, text or ""))
     return figures
 
 
+def _classified_figures(text):
+    money, percent = set(), set()
+    for pattern in _CURRENCY_RE:
+        for token in re.findall(pattern, text or ""):
+            normalized = _norm_number(token)
+            if normalized is not None:
+                money.add(normalized)
+    for token in re.findall(_PERCENT_RE, text or ""):
+        normalized = _norm_number(token)
+        if normalized is not None:
+            percent.add(normalized)
+    return money, percent
+
+
 def validate_numbers(text, allowed):
-    """Every ₹/percent figure in text must appear in the input payload numbers."""
+    """Every ₹/percent/rupee-word figure in text must be in the allowed set."""
     for figure in _figures_in_text(text or ""):
         if _norm_number(figure) not in allowed:
             return False
     return True
+
+
+def analysis_allowed_sets(payload):
+    """Money vs percent figures legitimately present in an analysis payload.
+
+    Deliberately excludes confidences, page numbers, tenure and other bare
+    numbers, so a tenure value (e.g. 60) cannot pass as a ₹ figure.
+    """
+    money, percent = set(), set()
+
+    def add(target, value):
+        normalized = _norm_number(value)
+        if normalized is not None:
+            target.add(normalized)
+
+    total = payload.get("total_impact_inr")
+    if total is not None:
+        add(money, total)
+    for finding in payload.get("findings", []):
+        if finding.get("impact_inr") is not None:
+            add(money, finding["impact_inr"])
+        m, p = _classified_figures(" ".join(str(finding.get(k, "")) for k in ("title", "detail", "lender_question")))
+        money |= m
+        percent |= p
+    for fv in payload.get("field_values", []):
+        if fv.get("value") is None:
+            continue
+        if fv.get("field") in MONEY_FIELDS:
+            add(money, fv["value"])
+        elif fv.get("field") in PERCENT_FIELDS:
+            add(percent, fv["value"])
+    return money, percent
+
+
+def validate_figures(text, money_allowed, percent_allowed):
+    money, percent = _classified_figures(text or "")
+    return money <= money_allowed and percent <= percent_allowed
 
 
 def template_explanation(findings_result):
@@ -173,7 +240,10 @@ def analyze_findings(findings_result, field_values, chat_fn):
         # number validator + template fallback are the safety net.
         raw = chat_fn(messages, model="sarvam-105b")
         parsed = _parse_analysis(raw)
-        if not validate_numbers(json.dumps(parsed, ensure_ascii=False), allowed_numbers(payload)):
+        money_allowed, percent_allowed = analysis_allowed_sets(payload)
+        if not validate_figures(
+            json.dumps(parsed, ensure_ascii=False), money_allowed, percent_allowed
+        ):
             return template_explanation(findings_result), "template"
         return parsed, "llm"
     except Exception:

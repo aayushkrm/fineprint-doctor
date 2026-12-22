@@ -1,0 +1,564 @@
+{
+  "bank_statement.pdf": {
+    "job_id": "01a29d70-c2f1-756d-b6d9-0a398cac80be",
+    "status": "completed",
+    "result": {
+      "document_type": "bank_statement",
+      "lender_name": "Test Bank",
+      "borrower_name": "Aarav Shah",
+      "principal_amount_inr": null,
+      "interest_rate_percent_per_annum": null,
+      "processing_fee_inr": null,
+      "prepayment_penalty_percent": null,
+      "late_fee_inr": null,
+      "tenure_months": null,
+      "emi_inr": null,
+      "monthly_rent_inr": null,
+      "security_deposit_inr": null,
+      "escalation_percent_per_annum": null,
+      "lock_in_months": null,
+      "notice_period_days": null,
+      "agreement_start_date": null,
+      "total_charges_inr": 5000,
+      "rent_period_months": null,
+      "rent_for_period_inr": null,
+      "amount_received_inr": null,
+      "balance_due_inr": null
+    },
+    "annotations": {
+      "document_type": {
+        "confidence": 0.9685,
+        "sources": [
+          {
+            "filename": "bank_statement.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.12883420143586488,
+              0.6320325240947218,
+              0.14092010617066508
+            ]
+          }
+        ]
+      },
+      "lender_name": {
+        "confidence": 0.9767,
+        "sources": [
+          {
+            "filename": "bank_statement.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.1573414953833625,
+              0.5837473264484551,
+              0.16942740011816274
+            ]
+          }
+        ]
+      },
+      "borrower_name": {
+        "confidence": 0.975,
+        "sources": [
+          {
+            "filename": "bank_statement.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.18584878933086013,
+              0.5971075246490869,
+              0.19793469406566036
+            ]
+          }
+        ]
+      },
+      "principal_amount_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "interest_rate_percent_per_annum": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "processing_fee_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "prepayment_penalty_percent": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "late_fee_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "tenure_months": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "emi_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "monthly_rent_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "security_deposit_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "escalation_percent_per_annum": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "lock_in_months": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "notice_period_days": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "agreement_start_date": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "total_charges_inr": {
+        "confidence": 0.9899,
+        "sources": [
+          {
+            "filename": "bank_statement.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.21435608327835778,
+              0.5673381203597122,
+              0.226441988013158
+            ]
+          }
+        ]
+      },
+      "rent_period_months": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "rent_for_period_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "amount_received_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "balance_due_inr": {
+        "confidence": 0.0,
+        "sources": []
+      }
+    },
+    "pages_processed": 1
+  },
+  "loan_agreement.pdf": {
+    "job_id": "01a29d70-c2e0-72e9-9e99-f8a341b37692",
+    "status": "completed",
+    "result": {
+      "document_type": "loan_agreement",
+      "lender_name": "Test Bank",
+      "borrower_name": "Aarav Shah",
+      "principal_amount_inr": 500000,
+      "interest_rate_percent_per_annum": 14,
+      "processing_fee_inr": 5000,
+      "prepayment_penalty_percent": null,
+      "late_fee_inr": null,
+      "tenure_months": 60,
+      "emi_inr": 11634.13,
+      "monthly_rent_inr": null,
+      "security_deposit_inr": null,
+      "escalation_percent_per_annum": null,
+      "lock_in_months": null,
+      "notice_period_days": null,
+      "agreement_start_date": null,
+      "total_charges_inr": 5000,
+      "rent_period_months": null,
+      "rent_for_period_inr": null,
+      "amount_received_inr": null,
+      "balance_due_inr": null
+    },
+    "annotations": {
+      "document_type": {
+        "confidence": 0.9685,
+        "sources": [
+          {
+            "filename": "loan_agreement.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.12883420143586488,
+              0.6340836748558145,
+              0.14092010617066508
+            ]
+          }
+        ]
+      },
+      "lender_name": {
+        "confidence": 0.9767,
+        "sources": [
+          {
+            "filename": "loan_agreement.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.1573414953833625,
+              0.5837473264484551,
+              0.16942740011816274
+            ]
+          }
+        ]
+      },
+      "borrower_name": {
+        "confidence": 0.975,
+        "sources": [
+          {
+            "filename": "loan_agreement.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.18584878933086013,
+              0.5971075246490869,
+              0.19793469406566036
+            ]
+          }
+        ]
+      },
+      "principal_amount_inr": {
+        "confidence": 0.987,
+        "sources": [
+          {
+            "filename": "loan_agreement.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.21435608327835778,
+              0.5878865857764034,
+              0.226441988013158
+            ]
+          }
+        ]
+      },
+      "interest_rate_percent_per_annum": {
+        "confidence": 0.9493,
+        "sources": [
+          {
+            "filename": "loan_agreement.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.24286337722585544,
+              0.5211040734745385,
+              0.25494928196065564
+            ]
+          }
+        ]
+      },
+      "processing_fee_inr": {
+        "confidence": 0.9899,
+        "sources": [
+          {
+            "filename": "loan_agreement.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.27137067117335306,
+              0.5673381203597122,
+              0.28345657590815326
+            ]
+          }
+        ]
+      },
+      "prepayment_penalty_percent": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "late_fee_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "tenure_months": {
+        "confidence": 0.9929,
+        "sources": [
+          {
+            "filename": "loan_agreement.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.2998779651208507,
+              0.5211040734745385,
+              0.3119638698556509
+            ]
+          }
+        ]
+      },
+      "emi_inr": {
+        "confidence": 0.9843,
+        "sources": [
+          {
+            "filename": "loan_agreement.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.3283852590683483,
+              0.5776123528664705,
+              0.3404711638031485
+            ]
+          }
+        ]
+      },
+      "monthly_rent_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "security_deposit_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "escalation_percent_per_annum": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "lock_in_months": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "notice_period_days": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "agreement_start_date": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "total_charges_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "rent_period_months": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "rent_for_period_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "amount_received_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "balance_due_inr": {
+        "confidence": 0.0,
+        "sources": []
+      }
+    },
+    "pages_processed": 1
+  },
+  "sanction_letter.pdf": {
+    "job_id": "01a29d70-c2de-7a4a-852a-a725131f75f4",
+    "status": "completed",
+    "result": {
+      "document_type": "sanction_letter",
+      "lender_name": "Test Bank",
+      "borrower_name": "Aarav Shah",
+      "principal_amount_inr": 500000,
+      "interest_rate_percent_per_annum": 11.5,
+      "processing_fee_inr": 5000,
+      "prepayment_penalty_percent": null,
+      "late_fee_inr": null,
+      "tenure_months": 60,
+      "emi_inr": 10996.3,
+      "monthly_rent_inr": null,
+      "security_deposit_inr": null,
+      "escalation_percent_per_annum": null,
+      "lock_in_months": null,
+      "notice_period_days": null,
+      "agreement_start_date": null,
+      "total_charges_inr": 5000,
+      "rent_period_months": null,
+      "rent_for_period_inr": null,
+      "amount_received_inr": null,
+      "balance_due_inr": null
+    },
+    "annotations": {
+      "document_type": {
+        "confidence": 0.967,
+        "sources": [
+          {
+            "filename": "sanction_letter.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.12883420143586488,
+              0.6207234766551828,
+              0.14092010617066508
+            ]
+          }
+        ]
+      },
+      "lender_name": {
+        "confidence": 0.9767,
+        "sources": [
+          {
+            "filename": "sanction_letter.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.1573414953833625,
+              0.5837473264484551,
+              0.16942740011816274
+            ]
+          }
+        ]
+      },
+      "borrower_name": {
+        "confidence": 0.975,
+        "sources": [
+          {
+            "filename": "sanction_letter.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.18584878933086013,
+              0.5971075246490869,
+              0.19793469406566036
+            ]
+          }
+        ]
+      },
+      "principal_amount_inr": {
+        "confidence": 0.987,
+        "sources": [
+          {
+            "filename": "sanction_letter.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.21435608327835778,
+              0.5878865857764034,
+              0.226441988013158
+            ]
+          }
+        ]
+      },
+      "interest_rate_percent_per_annum": {
+        "confidence": 0.9899,
+        "sources": [
+          {
+            "filename": "sanction_letter.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.24286337722585544,
+              0.5365154224362629,
+              0.25494928196065564
+            ]
+          }
+        ]
+      },
+      "processing_fee_inr": {
+        "confidence": 0.9899,
+        "sources": [
+          {
+            "filename": "sanction_letter.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.27137067117335306,
+              0.5673381203597122,
+              0.28345657590815326
+            ]
+          }
+        ]
+      },
+      "prepayment_penalty_percent": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "late_fee_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "tenure_months": {
+        "confidence": 0.9931,
+        "sources": [
+          {
+            "filename": "sanction_letter.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.2998779651208507,
+              0.5211040734745385,
+              0.3119638698556509
+            ]
+          }
+        ]
+      },
+      "emi_inr": {
+        "confidence": 0.9857,
+        "sources": [
+          {
+            "filename": "sanction_letter.pdf",
+            "page_num": 1,
+            "bbox_norm": [
+              0.5005556080578474,
+              0.3283852590683483,
+              0.5776123528664705,
+              0.3404711638031485
+            ]
+          }
+        ]
+      },
+      "monthly_rent_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "security_deposit_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "escalation_percent_per_annum": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "lock_in_months": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "notice_period_days": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "agreement_start_date": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "total_charges_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "rent_period_months": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "rent_for_period_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "amount_received_inr": {
+        "confidence": 0.0,
+        "sources": []
+      },
+      "balance_due_inr": {
+        "confidence": 0.0,
+        "sources": []
+      }
+    },
+    "pages_processed": 1
+  }
+}

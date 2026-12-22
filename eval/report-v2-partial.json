@@ -1,0 +1,1149 @@
+{
+  "generated_at": "2026-12-22T11:23:45.746923+00:00",
+  "provenance": {
+    "schema_sha256": "49fffa3c26540a475a957ac07b45ebb3591cf0d509038a5cab2c5479e3793642",
+    "git_sha": "f2af4d21f8c22415e7c991d5bafcab93343cb19f",
+    "cached_only": true,
+    "cache_hits": 35,
+    "cache_misses": 0,
+    "latency_note": "extract latency includes only non-cached (live) extractions"
+  },
+  "failed_cases": [
+    {
+      "case_id": "low_quality_scan_v1_table",
+      "error": "cache miss: no cached extraction for /Users/akm/dev/sarvam/eval/cases/low_quality_scan_v1_table/loan_agreement.pdf"
+    },
+    {
+      "case_id": "low_quality_scan_v2_paragraph",
+      "error": "cache miss: no cached extraction for /Users/akm/dev/sarvam/eval/cases/low_quality_scan_v2_paragraph/sanction_letter.pdf"
+    },
+    {
+      "case_id": "rent_clean_v1_table",
+      "error": "cache miss: no cached extraction for /Users/akm/dev/sarvam/eval/cases/rent_clean_v1_table/rent_agreement.pdf"
+    },
+    {
+      "case_id": "rent_clean_v2_paragraph",
+      "error": "cache miss: no cached extraction for /Users/akm/dev/sarvam/eval/cases/rent_clean_v2_paragraph/rent_agreement.pdf"
+    },
+    {
+      "case_id": "rent_traps_v1_table",
+      "error": "cache miss: no cached extraction for /Users/akm/dev/sarvam/eval/cases/rent_traps_v1_table/rent_agreement.pdf"
+    },
+    {
+      "case_id": "rent_traps_v2_paragraph",
+      "error": "cache miss: no cached extraction for /Users/akm/dev/sarvam/eval/cases/rent_traps_v2_paragraph/rent_agreement.pdf"
+    },
+    {
+      "case_id": "statement_hidden_charges_v1_table",
+      "error": "cache miss: no cached extraction for /Users/akm/dev/sarvam/eval/cases/statement_hidden_charges_v1_table/sanction_letter.pdf"
+    },
+    {
+      "case_id": "statement_hidden_charges_v2_paragraph",
+      "error": "cache miss: no cached extraction for /Users/akm/dev/sarvam/eval/cases/statement_hidden_charges_v2_paragraph/sanction_letter.pdf"
+    },
+    {
+      "case_id": "messy_multipage_loan_agreement",
+      "error": "cache miss: no cached extraction for /Users/akm/dev/sarvam/samples/messy/multipage_loan_agreement.pdf"
+    },
+    {
+      "case_id": "messy_photo_rent_receipt",
+      "error": "cache miss: no cached extraction for /Users/akm/dev/sarvam/samples/messy/photo_rent_receipt.jpg"
+    }
+  ],
+  "cases_run": 16,
+  "cases_selected": 26,
+  "cases_total": 26,
+  "partial": true,
+  "overall": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 20,
+    "fp": 0,
+    "fn": 0
+  },
+  "per_rule": {
+    "R1": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R10": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R2": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R3": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R4": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R5": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "R9": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  },
+  "extraction_accuracy": {
+    "overall": 1.0,
+    "correct": 264,
+    "total": 264,
+    "by_field": {
+      "borrower_name": {
+        "correct": 34,
+        "total": 34,
+        "accuracy": 1.0
+      },
+      "document_type": {
+        "correct": 34,
+        "total": 34,
+        "accuracy": 1.0
+      },
+      "emi_inr": {
+        "correct": 30,
+        "total": 30,
+        "accuracy": 1.0
+      },
+      "interest_rate_percent_per_annum": {
+        "correct": 32,
+        "total": 32,
+        "accuracy": 1.0
+      },
+      "late_fee_inr": {
+        "correct": 2,
+        "total": 2,
+        "accuracy": 1.0
+      },
+      "lender_name": {
+        "correct": 34,
+        "total": 34,
+        "accuracy": 1.0
+      },
+      "prepayment_penalty_percent": {
+        "correct": 2,
+        "total": 2,
+        "accuracy": 1.0
+      },
+      "principal_amount_inr": {
+        "correct": 32,
+        "total": 32,
+        "accuracy": 1.0
+      },
+      "processing_fee_inr": {
+        "correct": 30,
+        "total": 30,
+        "accuracy": 1.0
+      },
+      "tenure_months": {
+        "correct": 32,
+        "total": 32,
+        "accuracy": 1.0
+      },
+      "total_charges_inr": {
+        "correct": 2,
+        "total": 2,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "latency_ms": {},
+  "cost": {
+    "total_extract_inr": 34.0,
+    "per_case_avg_inr": 2.12
+  },
+  "cases": [
+    {
+      "case_id": "demo_interest_mismatch_v1_table",
+      "extraction": {
+        "correct": 20,
+        "total": 20,
+        "per_field": {
+          "document_type": {
+            "correct": 3,
+            "total": 3
+          },
+          "lender_name": {
+            "correct": 3,
+            "total": 3
+          },
+          "borrower_name": {
+            "correct": 3,
+            "total": 3
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "total_charges_inr": {
+            "correct": 1,
+            "total": 1
+          }
+        }
+      },
+      "findings": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 1,
+        "impact_ok": 1,
+        "pred_rules": {
+          "R1": 1
+        },
+        "matched_by_rule": {
+          "R1": 1
+        }
+      },
+      "extract_cost_inr": 3.0,
+      "pages_processed": 3
+    },
+    {
+      "case_id": "demo_interest_mismatch_v2_paragraph",
+      "extraction": {
+        "correct": 20,
+        "total": 20,
+        "per_field": {
+          "document_type": {
+            "correct": 3,
+            "total": 3
+          },
+          "lender_name": {
+            "correct": 3,
+            "total": 3
+          },
+          "borrower_name": {
+            "correct": 3,
+            "total": 3
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "total_charges_inr": {
+            "correct": 1,
+            "total": 1
+          }
+        }
+      },
+      "findings": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 1,
+        "impact_ok": 1,
+        "pred_rules": {
+          "R1": 1
+        },
+        "matched_by_rule": {
+          "R1": 1
+        }
+      },
+      "extract_cost_inr": 3.0,
+      "pages_processed": 3
+    },
+    {
+      "case_id": "clean_loan_v1_table",
+      "extraction": {
+        "correct": 16,
+        "total": 16,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          }
+        }
+      },
+      "findings": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 0,
+        "impact_ok": 0,
+        "pred_rules": {},
+        "matched_by_rule": {}
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "clean_loan_v2_paragraph",
+      "extraction": {
+        "correct": 16,
+        "total": 16,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          }
+        }
+      },
+      "findings": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 0,
+        "impact_ok": 0,
+        "pred_rules": {},
+        "matched_by_rule": {}
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "principal_mismatch_v1_table",
+      "extraction": {
+        "correct": 16,
+        "total": 16,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          }
+        }
+      },
+      "findings": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 1,
+        "impact_ok": 1,
+        "pred_rules": {
+          "R2": 1
+        },
+        "matched_by_rule": {
+          "R2": 1
+        }
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "principal_mismatch_v2_paragraph",
+      "extraction": {
+        "correct": 16,
+        "total": 16,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          }
+        }
+      },
+      "findings": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 1,
+        "impact_ok": 1,
+        "pred_rules": {
+          "R2": 1
+        },
+        "matched_by_rule": {
+          "R2": 1
+        }
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "emi_mismatch_v1_table",
+      "extraction": {
+        "correct": 16,
+        "total": 16,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          }
+        }
+      },
+      "findings": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 1,
+        "impact_ok": 1,
+        "pred_rules": {
+          "R4": 1
+        },
+        "matched_by_rule": {
+          "R4": 1
+        }
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "emi_mismatch_v2_paragraph",
+      "extraction": {
+        "correct": 16,
+        "total": 16,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          }
+        }
+      },
+      "findings": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 1,
+        "impact_ok": 1,
+        "pred_rules": {
+          "R4": 1
+        },
+        "matched_by_rule": {
+          "R4": 1
+        }
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "hidden_processing_fee_v1_table",
+      "extraction": {
+        "correct": 15,
+        "total": 15,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 1,
+            "total": 1
+          }
+        }
+      },
+      "findings": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 1,
+        "impact_ok": 1,
+        "pred_rules": {
+          "R3": 1
+        },
+        "matched_by_rule": {
+          "R3": 1
+        }
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "hidden_processing_fee_v2_paragraph",
+      "extraction": {
+        "correct": 15,
+        "total": 15,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 1,
+            "total": 1
+          }
+        }
+      },
+      "findings": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 1,
+        "impact_ok": 1,
+        "pred_rules": {
+          "R3": 1
+        },
+        "matched_by_rule": {
+          "R3": 1
+        }
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "hidden_terms_v1_table",
+      "extraction": {
+        "correct": 18,
+        "total": 18,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "late_fee_inr": {
+            "correct": 1,
+            "total": 1
+          },
+          "prepayment_penalty_percent": {
+            "correct": 1,
+            "total": 1
+          }
+        }
+      },
+      "findings": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 1,
+        "impact_ok": 1,
+        "pred_rules": {
+          "R9": 2,
+          "R3": 2
+        },
+        "matched_by_rule": {
+          "R9": 2,
+          "R3": 2
+        }
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "hidden_terms_v2_paragraph",
+      "extraction": {
+        "correct": 18,
+        "total": 18,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "late_fee_inr": {
+            "correct": 1,
+            "total": 1
+          },
+          "prepayment_penalty_percent": {
+            "correct": 1,
+            "total": 1
+          }
+        }
+      },
+      "findings": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 1,
+        "impact_ok": 1,
+        "pred_rules": {
+          "R9": 2,
+          "R3": 2
+        },
+        "matched_by_rule": {
+          "R9": 2,
+          "R3": 2
+        }
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "tenure_mismatch_v1_table",
+      "extraction": {
+        "correct": 16,
+        "total": 16,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          }
+        }
+      },
+      "findings": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 0,
+        "impact_ok": 0,
+        "pred_rules": {
+          "R5": 1
+        },
+        "matched_by_rule": {
+          "R5": 1
+        }
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "tenure_mismatch_v2_paragraph",
+      "extraction": {
+        "correct": 16,
+        "total": 16,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 2,
+            "total": 2
+          }
+        }
+      },
+      "findings": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 0,
+        "impact_ok": 0,
+        "pred_rules": {
+          "R5": 1
+        },
+        "matched_by_rule": {
+          "R5": 1
+        }
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "missing_emi_v1_table",
+      "extraction": {
+        "correct": 15,
+        "total": 15,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 1,
+            "total": 1
+          }
+        }
+      },
+      "findings": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 0,
+        "impact_ok": 0,
+        "pred_rules": {
+          "R10": 1
+        },
+        "matched_by_rule": {
+          "R10": 1
+        }
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    },
+    {
+      "case_id": "missing_emi_v2_paragraph",
+      "extraction": {
+        "correct": 15,
+        "total": 15,
+        "per_field": {
+          "document_type": {
+            "correct": 2,
+            "total": 2
+          },
+          "lender_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "borrower_name": {
+            "correct": 2,
+            "total": 2
+          },
+          "principal_amount_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "interest_rate_percent_per_annum": {
+            "correct": 2,
+            "total": 2
+          },
+          "processing_fee_inr": {
+            "correct": 2,
+            "total": 2
+          },
+          "tenure_months": {
+            "correct": 2,
+            "total": 2
+          },
+          "emi_inr": {
+            "correct": 1,
+            "total": 1
+          }
+        }
+      },
+      "findings": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "impact_checked": 0,
+        "impact_ok": 0,
+        "pred_rules": {
+          "R10": 1
+        },
+        "matched_by_rule": {
+          "R10": 1
+        }
+      },
+      "extract_cost_inr": 2.0,
+      "pages_processed": 2
+    }
+  ]
+}

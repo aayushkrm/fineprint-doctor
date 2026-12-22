@@ -30,8 +30,10 @@
       </div>
       <div class="row">
         <button id="load-sample" type="button">Load sample documents</button>
+        <button id="load-cached" type="button">Load cached demo (no API credits)</button>
         <button id="check" type="button" class="primary">Check my documents</button>
       </div>
+      <p id="cached-badge" class="badge sev-info" hidden>Cached demo data — precomputed extraction, no live API calls</p>
       <p id="upload-status" role="status"></p>
       <ul id="doc-progress" class="plain-list"></ul>
     </section>
@@ -63,6 +65,11 @@
       <div class="row">
         <button id="record" type="button">Record question (max 30s)</button>
         <span id="record-state" class="muted"></span>
+      </div>
+      <div class="row">
+        <label for="voice-file">Or send a voice clip:</label>
+        <input type="file" id="voice-file" accept="audio/*,.webm,.wav,.mp3,.ogg,.m4a">
+        <button id="send-voice-file" type="button">Transcribe &amp; answer</button>
       </div>
       <form id="text-form" class="row">
         <input id="text-question" type="text" placeholder="Or type your question…" autocomplete="off">

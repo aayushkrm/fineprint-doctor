@@ -2,7 +2,14 @@ import json
 from decimal import Decimal
 
 from app.findings import FindingsResult
-from app.prompts import analyze_findings, template_explanation, validate_numbers
+from app.prompts import (
+    analysis_allowed_sets,
+    analyze_findings,
+    build_analysis_payload,
+    template_explanation,
+    validate_figures,
+    validate_numbers,
+)
 from app.rules import Finding
 
 
@@ -69,3 +76,40 @@ def test_template_clean_case():
     explanation = template_explanation(FindingsResult([], Decimal("0"), []))
     assert "mismatch nahi mila" in explanation["headline"]
     assert explanation["lender_questions"] == []
+
+
+def test_classified_validator_rejects_tenure_as_money_and_invented_figures():
+    payload = build_analysis_payload(make_result(), [])
+    money, percent = analysis_allowed_sets(payload)
+    assert "38269.8" in money
+    assert "11.5" in percent and "14" in percent
+    # A tenure value (60) must not pass as a money figure.
+    assert not validate_figures("Extra charges ₹60 lagenge", money, percent)
+    # Invented figures in words / bare-rupee forms are rejected.
+    assert not validate_figures("Aapko 99999 rupees extra dena hoga", money, percent)
+    assert not validate_figures("Total asar 12 percent hai", money, percent)
+    # Grounded figures pass.
+    assert validate_figures("Asar ₹38,269.80 hai, rate 14% hai", money, percent)
+
+
+def test_voice_answer_validates_numbers_and_falls_back(monkeypatch):
+    from app import voice
+
+    state = {
+        "documents": [],
+        "field_values": [],
+        "findings": [{
+            "rule_id": "R1", "severity": "high", "title": "Rate differs",
+            "detail": "Sanction 11.5%, agreement 14%, extra ₹38,269.80.",
+            "impact_inr": "38269.80", "citations": [], "lender_question": "Confirm?",
+        }],
+        "total_impact_inr": "38269.80",
+        "lender_questions": ["Confirm?"],
+    }
+    monkeypatch.setattr(
+        voice.sarvam, "chat",
+        lambda messages, model=None, **kw: "Aapko 99999 rupees extra dena hoga.",
+    )
+    answer = voice.answer_question(state, "kitna extra hai?")
+    assert "99999" not in answer
+    assert "38,269.80" in answer  # template fallback built from the verified finding

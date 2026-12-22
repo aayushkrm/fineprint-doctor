@@ -7,6 +7,8 @@ Run: .venv/bin/python eval/run_eval.py [--limit N] [--case-id ID ...]
 import argparse
 import hashlib
 import json
+import os
+import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
@@ -34,11 +36,20 @@ def _cache_paths(pdf_bytes):
     return HERE / "cache" / f"{key}.json"
 
 
-def extract_cached(path):
+class CacheMiss(Exception):
+    pass
+
+
+def extract_cached(path, cached_only=False):
     pdf = Path(path).read_bytes()
     cache_file = _cache_paths(pdf)
     if cache_file.exists():
-        return json.loads(cache_file.read_text()), True
+        try:
+            return json.loads(cache_file.read_text()), True
+        except (OSError, json.JSONDecodeError):
+            pass  # corrupt cache treated as a miss, recomputed below
+    if cached_only:
+        raise CacheMiss(f"no cached extraction for {path}")
     outcome = extract_document(path)
     payload = {
         "job_id": outcome.job_id,
@@ -47,9 +58,23 @@ def extract_cached(path):
         "annotations": outcome.annotations,
         "pages_processed": outcome.pages_processed,
     }
-    cache_file.parent.mkdir(parents=True, exist_ok=True)
-    cache_file.write_text(json.dumps(payload))
+    # Only cache successes (a transient failure must never be reused forever),
+    # written atomically via temp file + os.replace.
+    if outcome.status in ("completed", "partially_completed"):
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cache_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload))
+        os.replace(tmp, cache_file)
     return payload, False
+
+
+def _git_sha():
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=10
+        ).stdout.strip() or "unknown"
+    except Exception:
+        return "unknown"
 
 
 def _num(value):
@@ -135,30 +160,71 @@ def compare_case(case, field_values, predicted_findings):
     }, matched_by_rule
 
 
-def run_cases(limit=None, case_ids=None):
+def _messy_cases():
+    truth_path = ROOT / "samples" / "messy" / "ground_truth_messy.json"
+    if not truth_path.exists():
+        return []
+    truth = json.loads(truth_path.read_text())
+    expected = {
+        "multipage_loan_agreement.pdf": [],
+        "photo_rent_receipt.jpg": [{"rule_id": "R11", "impact_inr": None}],
+    }
+    cases = []
+    for filename, fields in truth.items():
+        cases.append({
+            "case_id": f"messy_{Path(filename).stem}",
+            "docs": [{"filename": filename, "type": fields.get("document_type", "unknown"), "fields": fields}],
+            "expected_findings": expected.get(filename, []),
+            "_dir": str(ROOT / "samples" / "messy"),
+            "style": "messy",
+        })
+    return cases
+
+
+def run_cases(limit=None, case_ids=None, cached_only=False, out_name="report.json", include_messy=True):
     ground = json.loads((HERE / "ground_truth.json").read_text())
+    if include_messy:
+        ground = ground + _messy_cases()
     selected = [c for c in ground if not case_ids or c["case_id"] in case_ids]
     if limit is not None:
         selected = selected[:limit]
 
     per_rule = defaultdict(lambda: {"tp": 0, "fp": 0, "fn": 0})
     field_stats = defaultdict(lambda: {"correct": 0, "total": 0})
-    spans, comparisons = [], []
+    spans, comparisons, failed_cases = [], [], []
     total_cost, total_tp, total_fp, total_fn = 0.0, 0, 0, 0
+    cache_hits = cache_misses = 0
 
     for case in selected:
         all_fields, pages = [], 0
+        case_error = None
         for doc in case["docs"]:
-            path = HERE / "cases" / case["case_id"] / doc["filename"]
+            base = Path(case["_dir"]) if case.get("_dir") else HERE / "cases" / case["case_id"]
+            path = base / doc["filename"]
             start = time.perf_counter()
-            payload, _cached = extract_cached(path)
-            spans.append({"stage": "extract", "duration_ms": (time.perf_counter() - start) * 1000})
+            try:
+                payload, was_cached = extract_cached(path, cached_only=cached_only)
+            except CacheMiss as exc:
+                case_error = f"cache miss: {exc}"
+                break
+            except Exception as exc:  # per-case isolation: one failure never kills the run
+                case_error = f"{type(exc).__name__}: {exc}"
+                print(f"{case['case_id']}: FAILED {case_error}", flush=True)
+                break
+            if was_cached:
+                cache_hits += 1
+            else:
+                cache_misses += 1
+                spans.append({"stage": "extract", "duration_ms": (time.perf_counter() - start) * 1000})
             pages += int(payload.get("pages_processed") or 0)
             if payload.get("status") in ("completed", "partially_completed"):
                 all_fields.extend(normalize_result(
                     doc["filename"], payload.get("result") or {},
                     payload.get("annotations") or {}, filename=doc["filename"],
                 ))
+        if case_error:
+            failed_cases.append({"case_id": case["case_id"], "error": case_error})
+            continue
         cost = pages * EXTRACT_INR_PER_PAGE
         total_cost += cost
         result = findings_module.assemble(all_fields)
@@ -190,11 +256,22 @@ def run_cases(limit=None, case_ids=None):
     precision, recall, f1 = _prf(total_tp, total_fp, total_fn)
     ext_total = sum(s["total"] for s in field_stats.values())
     ext_correct = sum(s["correct"] for s in field_stats.values())
+    ran = len(comparisons)
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "cases_run": len(selected),
+        "provenance": {
+            "schema_sha256": hashlib.sha256(SCHEMA_JSON.encode()).hexdigest(),
+            "git_sha": _git_sha(),
+            "cached_only": cached_only,
+            "cache_hits": cache_hits,
+            "cache_misses": cache_misses,
+            "latency_note": "extract latency includes only non-cached (live) extractions",
+        },
+        "failed_cases": failed_cases,
+        "cases_run": ran,
+        "cases_selected": len(selected),
         "cases_total": len(ground),
-        "partial": len(selected) < len(ground),
+        "partial": bool(failed_cases) or cached_only or ran < len(selected) or len(selected) < len(ground),
         "overall": {"precision": precision, "recall": recall, "f1": f1, "tp": total_tp, "fp": total_fp, "fn": total_fn},
         "per_rule": {
             rule: {**stats, "precision": _prf(stats["tp"], stats["fp"], stats["fn"])[0],
@@ -213,12 +290,13 @@ def run_cases(limit=None, case_ids=None):
         "latency_ms": stage_summary(spans),
         "cost": {
             "total_extract_inr": round(total_cost, 2),
-            "per_case_avg_inr": round(total_cost / len(selected), 2) if selected else 0,
+            "per_case_avg_inr": round(total_cost / ran, 2) if ran else 0,
         },
         "cases": comparisons,
     }
-    (HERE / "report.json").write_text(json.dumps(report, indent=2))
-    print(f"report: {HERE / 'report.json'}  overall P={precision:.2f} R={recall:.2f} F1={f1:.2f}")
+    out_path = HERE / out_name
+    out_path.write_text(json.dumps(report, indent=2))
+    print(f"report: {out_path}  overall P={precision:.2f} R={recall:.2f} F1={f1:.2f} ran={ran} failed={len(failed_cases)}")
     return report
 
 
@@ -226,8 +304,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--case-id", action="append", default=None)
+    parser.add_argument("--cached-only", action="store_true", help="never call the API; skip uncached documents")
+    parser.add_argument("--out", default="report.json")
+    parser.add_argument("--no-messy", action="store_true")
     args = parser.parse_args()
-    run_cases(limit=args.limit, case_ids=args.case_id)
+    run_cases(
+        limit=args.limit, case_ids=args.case_id, cached_only=args.cached_only,
+        out_name=args.out, include_messy=not args.no_messy,
+    )
 
 
 if __name__ == "__main__":

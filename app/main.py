@@ -1,12 +1,16 @@
 """FinePrint Doctor API. Endpoints per BUILD_PLAN §7."""
 import base64
+import json
 import re
+import shutil
 import time
+from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from decimal import Decimal
 from pathlib import Path
 
-from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -17,11 +21,52 @@ from .schemas import AskTextRequest
 
 config.load_env()
 
-app = FastAPI(title="FinePrint Doctor")
+
+from contextlib import asynccontextmanager
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    try:
+        store.reset_stale_running()
+    except Exception:
+        pass
+    yield
+
+
+app = FastAPI(title="FinePrint Doctor", lifespan=_lifespan)
 STATIC_DIR = config.BASE_DIR / "static"
 DEMO_DIR = config.BASE_DIR / "samples" / "demo"
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+_RATE_BUCKETS = defaultdict(deque)
+_RATE_LIMIT = 60  # expensive POSTs per IP per minute (demo guardrail; add real auth before public use)
+
+
+def _rate_limit(request: Request):
+    ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    bucket = _RATE_BUCKETS[ip]
+    while bucket and now - bucket[0] > 60:
+        bucket.popleft()
+    if len(bucket) >= _RATE_LIMIT:
+        raise HTTPException(429, "Too many requests. Please wait a minute and retry.")
+    bucket.append(now)
+
+
+async def _read_limited(upload: UploadFile, limit_bytes: int):
+    chunks, total = [], 0
+    while True:
+        chunk = await upload.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit_bytes:
+            raise HTTPException(413, f"File too large (max {limit_bytes // (1024 * 1024)} MB).")
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _sdk_version():
@@ -49,8 +94,25 @@ def _count_pdf_pages(data):
 
 def _page_count(filename, data):
     if Path(filename).suffix.lower() == ".pdf":
-        return _count_pdf_pages(data)
+        try:
+            from pypdf import PdfReader
+
+            import io
+
+            return len(PdfReader(io.BytesIO(data)).pages)
+        except Exception:
+            return _count_pdf_pages(data)
     return 1
+
+
+def _magic_ok(suffix, data):
+    if suffix == ".pdf":
+        return data[:5] == b"%PDF-"
+    if suffix in (".jpg", ".jpeg"):
+        return data[:2] == b"\xff\xd8"
+    if suffix == ".png":
+        return data[:8] == b"\x89PNG\r\n\x1a\n"
+    return False
 
 
 def _validate_uploads(items):
@@ -66,6 +128,8 @@ def _validate_uploads(items):
             raise HTTPException(400, f"'{filename}' is empty.")
         if len(data) > config.MAX_FILE_BYTES:
             raise HTTPException(400, f"'{filename}' is too large (max {config.MAX_FILE_BYTES // (1024 * 1024)} MB).")
+        if not _magic_ok(suffix, data):
+            raise HTTPException(400, f"'{filename}' content does not match its file type.")
         if _page_count(filename, data) > config.MAX_PAGES_PER_FILE:
             raise HTTPException(400, f"'{filename}' has more than {config.MAX_PAGES_PER_FILE} pages.")
 
@@ -98,20 +162,93 @@ def _create_session_from_items(items):
 
 
 @app.post("/sessions")
-async def create_session(files: list[UploadFile] = File(...)):
-    items = [((f.filename or "document.pdf"), await f.read()) for f in files]
+async def create_session(request: Request, files: list[UploadFile] = File(...)):
+    _rate_limit(request)
+    items = [
+        ((f.filename or "document.pdf"), await _read_limited(f, config.MAX_FILE_BYTES))
+        for f in files
+    ]
     return _create_session_from_items(items)
 
 
+def _finish_pipeline(session_id, all_fields, failures):
+    """Shared tail: rules -> persist findings -> narration -> done."""
+    result = findings_module.assemble(all_fields)
+    finding_objs = list(result.findings)
+    for doc_id, error in failures:
+        filename = error.get("filename", "") if isinstance(error, dict) else ""
+        message = error.get("message", "") if isinstance(error, dict) else str(error)
+        finding_objs.append(
+            Finding(
+                "EXTRACT", "needs_check", "A document could not be read", message, None,
+                [{"doc_id": doc_id or "", "field": "", "page_num": None, "filename": filename}],
+                "Please share a clearer copy of this document.",
+            )
+        )
+    finding_objs.sort(key=lambda f: findings_module.SEVERITY_RANK.get(f.severity, 99))
+    finding_objs.sort(
+        key=lambda f: f.impact_inr if f.impact_inr is not None else Decimal("-Infinity"),
+        reverse=True,
+    )
+    total = sum(
+        (f.impact_inr for f in finding_objs
+         if f.severity in ("high", "medium") and f.impact_inr is not None),
+        Decimal("0"),
+    )
+    result = FindingsResult(finding_objs, total, findings_module.template_questions(finding_objs))
+    store.save_findings(session_id, finding_objs)
+
+    start = time.perf_counter()
+    explanation, source = prompts.analyze_findings(result, all_fields, sarvam_client.chat)
+    metrics.record_span(session_id, "llm_analysis", (time.perf_counter() - start) * 1000, {"source": source})
+    store.update_session(session_id, status="done", explanation=explanation)
+    return explanation
+
+
+def _run_cached_demo(session_id):
+    """Populate a sample session from samples/demo/extract_cached.json (no API calls)."""
+    cache_path = DEMO_DIR / "extract_cached.json"
+    cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    all_fields = []
+    for doc in store.list_documents(session_id):
+        entry = cache.get(doc["filename"])
+        if not entry:
+            store.update_document(doc["id"], status="failed")
+            continue
+        fields = normalize.normalize_result(
+            doc["id"], entry.get("result") or {}, entry.get("annotations") or {}, filename=doc["filename"]
+        )
+        store.save_fields(doc["id"], fields)
+        doc_type = (entry.get("result") or {}).get("document_type") or ""
+        store.update_document(
+            doc["id"], job_id="cached-demo", doc_type=doc_type if isinstance(doc_type, str) else "",
+            pages_processed=int(entry.get("pages_processed") or 1), extract_cost_inr=0.0, status="done",
+        )
+        all_fields.extend(fields)
+    result = findings_module.assemble(all_fields)
+    store.save_findings(session_id, result.findings)
+    explanation = prompts.template_explanation(result)
+    explanation["_cached_demo"] = True
+    store.update_session(session_id, status="done", explanation=explanation)
+
+
 @app.post("/sessions/sample")
-def create_sample_session():
+def create_sample_session(request: Request, mode: str = "live"):
+    _rate_limit(request)
     pdfs = sorted(DEMO_DIR.glob("*.pdf"))[: config.MAX_FILES]
     if not pdfs:
         raise HTTPException(404, "Sample documents not found. Run eval/generate_docs.py first.")
-    # Files already live under samples/demo/; the pipeline resolves them there.
     session_id = store.create_session()
-    doc_ids = [store.save_document(session_id, p.name) for p in pdfs]
-    return {"session_id": session_id, "document_ids": doc_ids, "status": "pending"}
+    session_dir = config.get_outputs_dir() / session_id
+    session_dir.mkdir(parents=True, exist_ok=True)
+    doc_ids = []
+    for pdf in pdfs:
+        shutil.copy2(pdf, session_dir / pdf.name)
+        doc_ids.append(store.save_document(session_id, pdf.name))
+    if mode == "cached":
+        _run_cached_demo(session_id)
+        return {"session_id": session_id, "document_ids": doc_ids, "status": "done", "cached_demo": True}
+    return {"session_id": session_id, "document_ids": doc_ids, "status": "pending", "cached_demo": False}
 
 
 def _state_or_404(session_id):
@@ -121,6 +258,9 @@ def _state_or_404(session_id):
     state["metrics"] = metrics.stage_summary(state.get("spans", []))
     state["cost_total_inr"] = round(
         sum(float(d.get("extract_cost_inr") or 0) for d in state.get("documents", [])), 2
+    )
+    state["cached_demo"] = bool(
+        isinstance(state.get("explanation"), dict) and state["explanation"].get("_cached_demo")
     )
     return state
 
@@ -143,17 +283,17 @@ def document_file(session_id: str, doc_id: str):
     if not path.exists() or not any(path.is_relative_to(root) for root in allowed_roots):
         raise HTTPException(404, "Document file not found.")
     media_types = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
-    return FileResponse(path, media_type=media_types.get(path.suffix.lower(), "application/octet-stream"))
+    return FileResponse(
+        path,
+        media_type=media_types.get(path.suffix.lower(), "application/octet-stream"),
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
 
 
 def _doc_path(session_id, filename):
-    uploaded = config.get_outputs_dir() / session_id / filename
-    if uploaded.exists():
-        return uploaded
-    demo = DEMO_DIR / filename
-    if demo.exists():
-        return demo
-    return uploaded
+    # Session files only: samples are copied into the session dir at creation,
+    # so there is no cross-session demo fallback to leak another session's file.
+    return config.get_outputs_dir() / session_id / filename
 
 
 def _extract_one(session_id, doc_row):
@@ -171,16 +311,39 @@ def _extract_one(session_id, doc_row):
             status="done" if completed else "failed",
         )
         if not completed:
-            return doc_id, [], f"Extraction did not complete for {filename} (status: {outcome.status})."
+            return doc_id, [], {"filename": filename, "message": f"Extraction did not complete for {filename}. Please share a clearer copy."}
         fields = normalize.normalize_result(doc_id, outcome.result, outcome.annotations, filename=filename)
         store.save_fields(doc_id, fields)
         return doc_id, fields, None
     except Exception as exc:
+        print(f"extract failed doc={doc_id} file={filename} error={type(exc).__name__}: {exc}", flush=True)
         try:
             store.update_document(doc_id, status="failed")
         except Exception:
             pass
-        return doc_id, [], f"Extraction failed for {filename}: {type(exc).__name__}: {exc}"
+        return doc_id, [], {"filename": filename, "message": f"Extraction failed for {filename}. Please share a clearer copy."}
+
+
+def _fields_from_store(session_id, doc_id):
+    from .normalize import FieldValue, Source
+
+    fields = []
+    for row in store.list_field_values(session_id):
+        if row.get("doc_id") != doc_id:
+            continue
+        fields.append(FieldValue(
+            doc_id=doc_id,
+            doc_type=row.get("doc_type") or "unknown",
+            field=row.get("field", ""),
+            value=row.get("value"),
+            confidence=float(row.get("confidence") or 0),
+            sources=[
+                Source(s.get("filename", ""), s.get("page_num"), s.get("bbox_norm"))
+                for s in (row.get("sources") or []) if isinstance(s, dict)
+            ],
+            status=row.get("status", "missing"),
+        ))
+    return fields
 
 
 def run_pipeline(session_id):
@@ -189,48 +352,28 @@ def run_pipeline(session_id):
         raise HTTPException(404, "Session not found.")
     if state["status"] in ("running", "done"):
         return state
-    store.update_session(session_id, status="running")
+    if not store.claim_session(session_id):
+        return store.get_session_state(session_id)
     try:
         with metrics.timed_span(session_id, "pipeline_total"):
             docs = store.list_documents(session_id)
             all_fields, failures = [], []
-            if docs:
-                with ThreadPoolExecutor(max_workers=min(3, len(docs))) as pool:
-                    futures = {pool.submit(_extract_one, session_id, d): d for d in docs}
+            # Retry safety: reuse already-extracted documents, spend only on the rest.
+            pending = []
+            for doc in docs:
+                if doc.get("status") == "done":
+                    all_fields.extend(_fields_from_store(session_id, doc["id"]))
+                else:
+                    pending.append(doc)
+            if pending:
+                with ThreadPoolExecutor(max_workers=min(3, len(pending))) as pool:
+                    futures = {pool.submit(_extract_one, session_id, d): d for d in pending}
                     for future in as_completed(futures):
-                        _doc_id, fields, error = future.result()
+                        doc_id, fields, error = future.result()
                         all_fields.extend(fields)
                         if error:
-                            failures.append(error)
-
-            result = findings_module.assemble(all_fields)
-            finding_objs = list(result.findings)
-            for error in failures:
-                filename = error.split("for ", 1)[-1].split(":")[0].split(" (")[0] if "for " in error else ""
-                finding_objs.append(
-                    Finding(
-                        "EXTRACT", "needs_check", "A document could not be read", error, None,
-                        [{"doc_id": "", "field": "", "page_num": None, "filename": filename}],
-                        "Please share a clearer copy of this document.",
-                    )
-                )
-            finding_objs.sort(key=lambda f: findings_module.SEVERITY_RANK.get(f.severity, 99))
-            finding_objs.sort(
-                key=lambda f: f.impact_inr if f.impact_inr is not None else Decimal("-Infinity"),
-                reverse=True,
-            )
-            total = sum(
-                (f.impact_inr for f in finding_objs
-                 if f.severity in ("high", "medium") and f.impact_inr is not None),
-                Decimal("0"),
-            )
-            result = FindingsResult(finding_objs, total, findings_module.template_questions(finding_objs))
-            store.save_findings(session_id, finding_objs)
-
-            start = time.perf_counter()
-            explanation, source = prompts.analyze_findings(result, all_fields, sarvam_client.chat)
-            metrics.record_span(session_id, "llm_analysis", (time.perf_counter() - start) * 1000, {"source": source})
-            store.update_session(session_id, status="done", explanation=explanation)
+                            failures.append((doc_id, error))
+            _finish_pipeline(session_id, all_fields, failures)
         return store.get_session_state(session_id)
     except Exception:
         try:
@@ -241,7 +384,8 @@ def run_pipeline(session_id):
 
 
 @app.post("/sessions/{session_id}/run")
-def run_session(session_id: str, background_tasks: BackgroundTasks):
+def run_session(session_id: str, request: Request, background_tasks: BackgroundTasks):
+    _rate_limit(request)
     state = store.get_session_state(session_id)
     if state is None:
         raise HTTPException(404, "Session not found.")
@@ -253,51 +397,72 @@ def run_session(session_id: str, background_tasks: BackgroundTasks):
     return {"session_id": session_id, "status": "running"}
 
 
-def _latest_spans_ms(session_id):
-    wanted = {}
-    for span in reversed(store.list_spans(session_id)):
-        stage = span.get("stage", "")
-        key = "extract" if stage.startswith("extract") else stage
-        if key not in wanted:
-            wanted[key] = round(float(span.get("duration_ms") or 0), 1)
-    return wanted
+def _cached_qa_answer():
+    meta_path = DEMO_DIR / "voice_cached.json"
+    wav_path = DEMO_DIR / "voice_answer.wav"
+    if not meta_path.exists() or not wav_path.exists():
+        return None
+    try:
+        meta = json.loads(meta_path.read_text())
+        return {
+            "transcript": meta.get("transcript", ""),
+            "answer_text": meta.get("answer_text", ""),
+            "audio_wav_base64": base64.b64encode(wav_path.read_bytes()).decode(),
+            "spans_ms": {},
+            "cached_demo": True,
+        }
+    except Exception:
+        return None
 
 
 def _run_qa(session_id, question=None, audio_bytes=None):
     state = store.get_session_state(session_id)
     if state is None:
         raise HTTPException(404, "Session not found.")
+    cached = _cached_qa_answer() if (
+        isinstance(state.get("explanation"), dict) and state["explanation"].get("_cached_demo")
+    ) else None
+    if cached is not None:
+        return cached
+
     transcript = question or ""
     answer, audio_b64, error_stage = "", None, None
+    spans_ms = {}
 
     if audio_bytes is not None:
+        start = time.perf_counter()
         try:
             with metrics.timed_span(session_id, "stt") as meta:
                 transcript = voice.transcribe_audio(audio_bytes, state)
                 meta["chars"] = len(transcript)
         except Exception:
             error_stage = "stt"
+        spans_ms["stt"] = round((time.perf_counter() - start) * 1000, 1)
 
     if error_stage is None:
+        start = time.perf_counter()
         try:
             with metrics.timed_span(session_id, "llm_qa"):
                 answer = voice.answer_question(state, transcript)
         except Exception:
             error_stage = "llm"
+        spans_ms["llm_qa"] = round((time.perf_counter() - start) * 1000, 1)
 
     if error_stage is None:
+        start = time.perf_counter()
         try:
             with metrics.timed_span(session_id, "tts"):
                 wav = voice.speak_text(answer)
                 audio_b64 = base64.b64encode(wav).decode()
         except Exception:
             error_stage = "tts"
+        spans_ms["tts"] = round((time.perf_counter() - start) * 1000, 1)
 
     result = {
         "transcript": transcript,
         "answer_text": answer,
         "audio_wav_base64": audio_b64,
-        "spans_ms": _latest_spans_ms(session_id),
+        "spans_ms": spans_ms,
     }
     if error_stage:
         result["error_stage"] = error_stage
@@ -305,19 +470,19 @@ def _run_qa(session_id, question=None, audio_bytes=None):
 
 
 @app.post("/voice/ask")
-async def voice_ask(session_id: str = Form(...), audio: UploadFile = File(...)):
+async def voice_ask(request: Request, session_id: str = Form(...), audio: UploadFile = File(...)):
+    _rate_limit(request)
     if store.get_session_state(session_id) is None:
         raise HTTPException(404, "Session not found.")
-    data = await audio.read()
+    data = await _read_limited(audio, 10 * 1024 * 1024)
     if not data:
         raise HTTPException(400, "Empty audio file.")
-    if len(data) > 10 * 1024 * 1024:
-        raise HTTPException(400, "Audio file too large.")
-    return _run_qa(session_id, audio_bytes=data)
+    return await run_in_threadpool(_run_qa, session_id, audio_bytes=data)
 
 
 @app.post("/text/ask")
-def text_ask(request: AskTextRequest):
+def text_ask(request: AskTextRequest, http_request: Request):
+    _rate_limit(http_request)
     return _run_qa(request.session_id, question=request.question)
 
 

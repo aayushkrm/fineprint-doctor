@@ -88,6 +88,18 @@ def test_r3_and_r9_hidden_fees_and_terms():
     assert counts["R9"] == 2  # late + prepayment terms
     for finding in evaluate(fields):
         assert finding.severity in ("high", "medium")
+    # Single impact owner per fee: processing counted by R3, late fee by R9.
+    assembled = findings.assemble(fields)
+    assert assembled.total_impact_inr == Decimal("8000")
+    r3_impacts = [f.impact_inr for f in assembled.findings if f.rule_id == "R3"]
+    assert r3_impacts.count(Decimal("7500")) == 1
+    assert r3_impacts.count(None) == 2  # late + prepayment are info-only here
+
+
+def test_r4_checks_both_documents_not_just_first():
+    correct = float(calculator.emi(500000, "11.5", 60))
+    fields = loan_pair(s_emi=correct + 3000, a_emi=correct + 3000)
+    assert rule_ids(fields).count("R4") == 2
 
 
 def test_r5_tenure_mismatch_info_only():
@@ -131,6 +143,9 @@ def test_rent_traps_r6_r7_r8():
     assert by_rule(fields, "R7")[0].severity == "info"
     # 365 days / 365.25 = 0.9993 years at 5% -> expected ₹20,999.30, diff ₹3,000.70
     assert by_rule(fields, "R8")[0].impact_inr == Decimal("3000.70")
+    # R6 reports the raw gap but R8 owns the counted impact (no double-count).
+    assert by_rule(fields, "R6")[0].impact_inr is None
+    assert findings.assemble(fields).total_impact_inr == Decimal("3000.70")
 
 
 def test_rent_clean_escalation_no_false_positive():

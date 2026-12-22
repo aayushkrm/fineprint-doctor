@@ -40,6 +40,23 @@ def test_store_round_trip(tmp_path, monkeypatch):
     assert store.get_session_state("does-not-exist") is None
 
 
+def test_claim_session_is_atomic_and_save_fields_idempotent(tmp_path, monkeypatch):
+    monkeypatch.setenv("FINPRINT_DB_PATH", str(tmp_path / "claim.db"))
+    session_id = store.create_session()
+    assert store.claim_session(session_id) is True
+    assert store.claim_session(session_id) is False  # already running
+    store.update_session(session_id, status="failed")
+    assert store.claim_session(session_id) is True  # failed sessions are retryable
+
+    doc_id = store.save_document(session_id, "x.pdf")
+    payload = json.loads(FIXTURE.read_text())
+    fields = normalize_result(doc_id, payload["result"], payload["annotations"], filename="x.pdf")
+    store.save_fields(doc_id, fields)
+    store.save_fields(doc_id, fields)  # retry must replace, not duplicate
+    state = store.get_session_state(session_id)
+    assert len(state["field_values"]) == len(fields)
+
+
 def test_latest_eval_report_missing(tmp_path, monkeypatch):
     monkeypatch.setenv("FINPRINT_DB_PATH", str(tmp_path / "test.db"))
     # eval/report.json may or may not exist in the repo; just ensure no crash and sane type.

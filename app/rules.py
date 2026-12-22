@@ -55,10 +55,11 @@ def _fmt_pct(value):
 
 def _citation(fv):
     if fv is None:
-        return {"doc_id": "", "field": "", "page_num": None, "filename": ""}
+        return {"doc_id": "", "field": "", "page_num": None, "filename": "", "bbox_norm": None}
     page = fv.sources[0].page_num if fv.sources else None
     filename = fv.sources[0].filename if fv.sources else ""
-    return {"doc_id": fv.doc_id, "field": fv.field, "page_num": page, "filename": filename}
+    bbox = fv.sources[0].bbox_norm if fv.sources else None
+    return {"doc_id": fv.doc_id, "field": fv.field, "page_num": page, "filename": filename, "bbox_norm": bbox}
 
 
 def _doc_map(field_values):
@@ -195,8 +196,8 @@ def evaluate(field_values):
             tenure_fv = _get(sanction, "tenure_months") or _get(agreement, "tenure_months")
             impact = None
             extra_txt = ""
-            if principal_fv and tenure_fv:
-                impact = calculator.extra_cost_of_rate(principal_fv.value, s_val, a_val, tenure_fv.value)
+            if principal_fv and tenure_fv and _dec(principal_fv.value) is not None and _dec(tenure_fv.value) is not None and _dec(tenure_fv.value) > 0:
+                impact = calculator.extra_cost_of_rate(principal_fv.value, s_val, a_val, int(_dec(tenure_fv.value)))
                 extra_txt = f" Extra interest over the tenure at the agreement rate: {_fmt_money(impact)}."
             add(
                 "R1", "high", "Interest rate differs between documents",
@@ -208,7 +209,7 @@ def evaluate(field_values):
 
     # R2 principal mismatch
     s_principal, a_principal = _get(sanction, "principal_amount_inr"), _get(agreement, "principal_amount_inr")
-    if s_principal and a_principal:
+    if s_principal and a_principal and _dec(s_principal.value) is not None and _dec(a_principal.value) is not None:
         diff = abs(_dec(a_principal.value) - _dec(s_principal.value))
         if diff > Decimal("1"):
             add(
@@ -230,12 +231,15 @@ def evaluate(field_values):
         for field_name, label, is_inr in fee_fields:
             subject_fv = _get(subject, field_name)
             sanction_fv = sanction["fields"].get(field_name)
-            if subject_fv and (sanction_fv is None or sanction_fv.value is None):
+            if subject_fv and (sanction_fv is None or sanction_fv.value is None) and _dec(subject_fv.value) is not None:
                 shown = _fmt_money(_dec(subject_fv.value)) if is_inr else _fmt_pct(_dec(subject_fv.value))
+                # Single impact owner: the processing fee is counted here; the
+                # late fee is counted once by R9 (same charge, not double-counted).
+                impact = _dec(subject_fv.value) if field_name == "processing_fee_inr" else None
                 add(
                     "R3", "high" if is_inr else "medium", f"{label} not in sanction letter",
                     f"A {label.lower()} of {shown} appears in the {subject_name} but not in the sanction letter. Please ask the lender to explain this charge in writing.",
-                    _dec(subject_fv.value) if is_inr else None, [_citation(subject_fv)],
+                    impact, [_citation(subject_fv)],
                     f"Please explain in writing why the {label.lower()} of {shown} is charged when it is not mentioned in the sanction letter.",
                 )
 
@@ -247,11 +251,11 @@ def evaluate(field_values):
         ]:
             subject_fv = _get(agreement, field_name)
             sanction_fv = sanction["fields"].get(field_name)
-            if subject_fv and (sanction_fv is None or sanction_fv.value is None):
+            if subject_fv and (sanction_fv is None or sanction_fv.value is None) and _dec(subject_fv.value) is not None:
                 if is_inr:
                     detail = (
                         f"The loan agreement charges a late fee of {_fmt_money(_dec(subject_fv.value))}, not mentioned in the sanction letter. "
-                        "Impact shown assumes one late payment; please ask the lender to confirm this term in writing."
+                        "The amount shown is for one late payment and is counted once in the total; please ask the lender to confirm this term in writing."
                     )
                     impact = _dec(subject_fv.value)
                 else:
@@ -274,7 +278,9 @@ def evaluate(field_values):
         r_fv = _get(doc, "interest_rate_percent_per_annum")
         t_fv = _get(doc, "tenure_months")
         e_fv = _get(doc, "emi_inr")
-        if p_fv and r_fv and t_fv and e_fv:
+        if p_fv and r_fv and t_fv and e_fv and all(
+            _dec(x.value) is not None for x in (p_fv, r_fv, t_fv, e_fv)
+        ):
             recomputed = calculator.emi(p_fv.value, r_fv.value, t_fv.value)
             stated = _dec(e_fv.value)
             diff = abs(stated - recomputed)
@@ -286,7 +292,6 @@ def evaluate(field_values):
                     diff * tenure, [_citation(e_fv), _citation(p_fv), _citation(r_fv), _citation(t_fv)],
                     "Please confirm in writing the correct EMI, since the stated EMI does not match the principal, interest rate and tenure in the document.",
                 )
-            break
 
     # R5 tenure mismatch
     s_tenure, a_tenure = _get(sanction, "tenure_months"), _get(agreement, "tenure_months")
@@ -305,17 +310,25 @@ def evaluate(field_values):
             if other is None or other is rent_agreement:
                 continue
             other_rent = _get(other, "monthly_rent_inr")
-            if not other_rent:
+            if not other_rent or _dec(other_rent.value) is None or _dec(agreement_rent.value) is None:
                 continue
             diff = abs(_dec(other_rent.value) - _dec(agreement_rent.value))
             if diff <= Decimal("1"):
                 continue
             if other_name == "rent receipt" and _explained_by_escalation(rent_agreement, other):
                 continue
+            # Single impact owner: when an escalation clause exists, R8 carries
+            # the escalation-adjusted impact; R6 then reports the raw difference
+            # as info-only impact (None) to avoid double-counting one overcharge.
+            escalation_owned = (
+                other_name == "rent receipt"
+                and _get(rent_agreement, "escalation_percent_per_annum") is not None
+            )
             add(
                 "R6", "medium", "Monthly rent differs between documents",
                 f"Rent agreement rent is {_fmt_money(_dec(agreement_rent.value))} per month, but the {other_name} shows {_fmt_money(_dec(other_rent.value))}. Please ask the landlord to confirm the correct rent in writing.",
-                diff, [_citation(agreement_rent), _citation(other_rent)],
+                None if escalation_owned else diff,
+                [_citation(agreement_rent), _citation(other_rent)],
                 "Please confirm in writing the correct monthly rent, since the documents differ.",
             )
 
@@ -323,7 +336,7 @@ def evaluate(field_values):
     if rent_agreement is not None:
         deposit_fv = _get(rent_agreement, "security_deposit_inr")
         rent_fv = _get(rent_agreement, "monthly_rent_inr")
-        if deposit_fv and rent_fv and _dec(deposit_fv.value) > 2 * _dec(rent_fv.value):
+        if deposit_fv and rent_fv and _dec(deposit_fv.value) is not None and _dec(rent_fv.value) is not None and _dec(deposit_fv.value) > 2 * _dec(rent_fv.value):
             add(
                 "R7", "info", "Security deposit is more than twice the monthly rent",
                 f"The security deposit is {_fmt_money(_dec(deposit_fv.value))} against rent of {_fmt_money(_dec(rent_fv.value))} per month. Please ask the landlord to explain the deposit amount in writing.",
@@ -336,7 +349,7 @@ def evaluate(field_values):
         dated = _expected_rent(rent_agreement, receipt)
         receipt_rent = _get(receipt, "monthly_rent_inr")
         esc_fv = _get(rent_agreement, "escalation_percent_per_annum")
-        if dated is not None and receipt_rent and esc_fv:
+        if dated is not None and receipt_rent and esc_fv and _dec(receipt_rent.value) is not None and _dec(esc_fv.value) is not None:
             expected, years = dated
             actual = _dec(receipt_rent.value)
             diff = abs(actual - expected)

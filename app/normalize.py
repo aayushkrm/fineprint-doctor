@@ -24,6 +24,40 @@ class FieldValue:
     status: str = "missing"  # ok | missing | low_confidence
 
 
+NUMERIC_FIELDS = {
+    "principal_amount_inr", "processing_fee_inr", "late_fee_inr", "emi_inr",
+    "monthly_rent_inr", "security_deposit_inr", "total_charges_inr",
+    "rent_for_period_inr", "amount_received_inr", "balance_due_inr",
+    "interest_rate_percent_per_annum", "prepayment_penalty_percent",
+    "escalation_percent_per_annum", "tenure_months", "lock_in_months",
+    "notice_period_days", "rent_period_months",
+}
+
+
+def _coerce_numeric(field, value):
+    """Parse extractor strings like '₹5,00,000' / '11.5%' into float.
+
+    Returns (value, ok). Unparseable values for known numeric fields are
+    treated as missing downstream rather than crashing the rules engine.
+    """
+    if field not in NUMERIC_FIELDS or isinstance(value, (int, float)) and not isinstance(value, bool):
+        if isinstance(value, bool):
+            return None, False
+        return value, True
+    if not isinstance(value, str):
+        return value, True
+    cleaned = (
+        value.replace("₹", "").replace("Rs.", "").replace("INR", "")
+        .replace(",", "").replace("%", "").strip()
+    )
+    if not cleaned:
+        return None, False
+    try:
+        return float(cleaned), True
+    except ValueError:
+        return None, False
+
+
 def _parse_sources(raw_sources, fallback_filename):
     sources = []
     if not isinstance(raw_sources, list):
@@ -64,7 +98,10 @@ def normalize_result(doc_id, result, annotations=None, filename=None, doc_type=N
         resolved_type = dt if isinstance(dt, str) and dt else "unknown"
 
     fields = []
-    for name, value in result.items():
+    for name, raw_value in result.items():
+        value, ok = _coerce_numeric(name, raw_value)
+        if not ok:
+            value = None
         ann = annotations.get(name) if isinstance(annotations, dict) else None
         ann = ann if isinstance(ann, dict) else {}
         if value is None:
