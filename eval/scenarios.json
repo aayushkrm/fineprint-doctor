@@ -1,0 +1,121 @@
+[
+  {
+    "id": "demo_interest_mismatch",
+    "title": "Demo: interest rate differs between sanction letter and agreement",
+    "docs": [
+      {"filename": "sanction_letter.pdf", "type": "sanction_letter", "fields": {"document_type": "sanction_letter", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 10996.30}},
+      {"filename": "loan_agreement.pdf", "type": "loan_agreement", "fields": {"document_type": "loan_agreement", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 14, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 11634.13}},
+      {"filename": "bank_statement.pdf", "type": "bank_statement", "fields": {"document_type": "bank_statement", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "total_charges_inr": 5000}}
+    ],
+    "expected_findings": [{"rule_id": "R1", "impact_inr": "38269.80"}]
+  },
+  {
+    "id": "clean_loan",
+    "title": "Clean loan - no traps (false-positive guard)",
+    "docs": [
+      {"filename": "sanction_letter.pdf", "type": "sanction_letter", "fields": {"document_type": "sanction_letter", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 10996.30}},
+      {"filename": "loan_agreement.pdf", "type": "loan_agreement", "fields": {"document_type": "loan_agreement", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 10996.30}}
+    ],
+    "expected_findings": []
+  },
+  {
+    "id": "principal_mismatch",
+    "title": "Principal differs between sanction letter and agreement",
+    "docs": [
+      {"filename": "sanction_letter.pdf", "type": "sanction_letter", "fields": {"document_type": "sanction_letter", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 10996.30}},
+      {"filename": "loan_agreement.pdf", "type": "loan_agreement", "fields": {"document_type": "loan_agreement", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 550000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 12095.93}}
+    ],
+    "expected_findings": [{"rule_id": "R2", "impact_inr": "50000"}]
+  },
+  {
+    "id": "emi_mismatch",
+    "title": "Stated EMI is higher than the loan numbers justify",
+    "docs": [
+      {"filename": "sanction_letter.pdf", "type": "sanction_letter", "fields": {"document_type": "sanction_letter", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 10996.30}},
+      {"filename": "loan_agreement.pdf", "type": "loan_agreement", "fields": {"document_type": "loan_agreement", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 13996.30}}
+    ],
+    "expected_findings": [{"rule_id": "R4", "impact_inr": "180000"}]
+  },
+  {
+    "id": "hidden_processing_fee",
+    "title": "Processing fee in agreement but not in sanction letter",
+    "docs": [
+      {"filename": "sanction_letter.pdf", "type": "sanction_letter", "fields": {"document_type": "sanction_letter", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "tenure_months": 60, "emi_inr": 10996.30}},
+      {"filename": "loan_agreement.pdf", "type": "loan_agreement", "fields": {"document_type": "loan_agreement", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 7500, "tenure_months": 60, "emi_inr": 10996.30}}
+    ],
+    "expected_findings": [{"rule_id": "R3", "impact_inr": "7500"}]
+  },
+  {
+    "id": "hidden_terms",
+    "title": "Late fee and prepayment penalty only in the agreement",
+    "docs": [
+      {"filename": "sanction_letter.pdf", "type": "sanction_letter", "fields": {"document_type": "sanction_letter", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 10996.30}},
+      {"filename": "loan_agreement.pdf", "type": "loan_agreement", "fields": {"document_type": "loan_agreement", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "late_fee_inr": 500, "prepayment_penalty_percent": 2, "tenure_months": 60, "emi_inr": 10996.30}}
+    ],
+    "expected_findings": [
+      {"rule_id": "R3", "impact_inr": "500"},
+      {"rule_id": "R3", "impact_inr": null},
+      {"rule_id": "R9", "impact_inr": "500"},
+      {"rule_id": "R9", "impact_inr": null}
+    ]
+  },
+  {
+    "id": "tenure_mismatch",
+    "title": "Tenure differs between sanction letter and agreement",
+    "docs": [
+      {"filename": "sanction_letter.pdf", "type": "sanction_letter", "fields": {"document_type": "sanction_letter", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 10996.30}},
+      {"filename": "loan_agreement.pdf", "type": "loan_agreement", "fields": {"document_type": "loan_agreement", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 72, "emi_inr": 9645.58}}
+    ],
+    "expected_findings": [{"rule_id": "R5", "impact_inr": null}]
+  },
+  {
+    "id": "missing_emi",
+    "title": "EMI field simply absent from the sanction letter",
+    "docs": [
+      {"filename": "sanction_letter.pdf", "type": "sanction_letter", "fields": {"document_type": "sanction_letter", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60}},
+      {"filename": "loan_agreement.pdf", "type": "loan_agreement", "fields": {"document_type": "loan_agreement", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 10996.30}}
+    ],
+    "expected_findings": [{"rule_id": "R10", "impact_inr": null}]
+  },
+  {
+    "id": "low_quality_scan",
+    "title": "Faded/low-contrast scan of a clean loan (expect needs_check, never a crash)",
+    "style": "faded",
+    "docs": [
+      {"filename": "sanction_letter.pdf", "type": "sanction_letter", "fields": {"document_type": "sanction_letter", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 10996.30}},
+      {"filename": "loan_agreement.pdf", "type": "loan_agreement", "fields": {"document_type": "loan_agreement", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "processing_fee_inr": 5000, "tenure_months": 60, "emi_inr": 10996.30}}
+    ],
+    "expected_findings": []
+  },
+  {
+    "id": "rent_clean",
+    "title": "Rent agreement and receipt agree after correct escalation",
+    "docs": [
+      {"filename": "rent_agreement.pdf", "type": "rent_agreement", "fields": {"document_type": "rent_agreement", "lender_name": "Sunita Landlord", "borrower_name": "Aarav Shah", "monthly_rent_inr": 20000, "security_deposit_inr": 40000, "escalation_percent_per_annum": 5, "lock_in_months": 11, "notice_period_days": 30, "agreement_start_date": "2025-01-01"}},
+      {"filename": "rent_receipt.pdf", "type": "rent_receipt", "fields": {"document_type": "rent_receipt", "lender_name": "Sunita Landlord", "borrower_name": "Aarav Shah", "monthly_rent_inr": 21000, "agreement_start_date": "2026-01-01"}}
+    ],
+    "expected_findings": []
+  },
+  {
+    "id": "rent_traps",
+    "title": "Deposit over 2x rent and receipt above the agreed escalation",
+    "docs": [
+      {"filename": "rent_agreement.pdf", "type": "rent_agreement", "fields": {"document_type": "rent_agreement", "lender_name": "Sunita Landlord", "borrower_name": "Aarav Shah", "monthly_rent_inr": 20000, "security_deposit_inr": 60000, "escalation_percent_per_annum": 5, "lock_in_months": 11, "notice_period_days": 30, "agreement_start_date": "2025-01-01"}},
+      {"filename": "rent_receipt.pdf", "type": "rent_receipt", "fields": {"document_type": "rent_receipt", "lender_name": "Sunita Landlord", "borrower_name": "Aarav Shah", "monthly_rent_inr": 24000, "agreement_start_date": "2026-01-01"}}
+    ],
+    "expected_findings": [
+      {"rule_id": "R6", "impact_inr": "4000"},
+      {"rule_id": "R7", "impact_inr": "60000"},
+      {"rule_id": "R8", "impact_inr": "3000.70"}
+    ]
+  },
+  {
+    "id": "statement_hidden_charges",
+    "title": "Processing fee appears in the statement but not the sanction letter",
+    "docs": [
+      {"filename": "sanction_letter.pdf", "type": "sanction_letter", "fields": {"document_type": "sanction_letter", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "principal_amount_inr": 500000, "interest_rate_percent_per_annum": 11.5, "tenure_months": 60, "emi_inr": 10996.30}},
+      {"filename": "bank_statement.pdf", "type": "bank_statement", "fields": {"document_type": "bank_statement", "lender_name": "Test Bank", "borrower_name": "Aarav Shah", "processing_fee_inr": 7500, "total_charges_inr": 12500}}
+    ],
+    "expected_findings": [{"rule_id": "R3", "impact_inr": "7500"}]
+  }
+]

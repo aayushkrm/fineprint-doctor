@@ -1,0 +1,18 @@
+{
+  "result": {
+    "document_type": "sanction_letter",
+    "lender_name": "Test Bank",
+    "principal_amount_inr": 500000,
+    "interest_rate_percent_per_annum": 11.5,
+    "emi_inr": null,
+    "processing_fee_inr": 5000
+  },
+  "annotations": {
+    "document_type": {"confidence": 0.99, "sources": [{"page_num": 1, "filename": "sample.pdf", "bbox_norm": [0.1, 0.1, 0.4, 0.2]}]},
+    "lender_name": {"confidence": 0.97, "sources": [{"page_num": 1, "filename": "sample.pdf", "bbox_norm": [0.1, 0.2, 0.4, 0.3]}, {"page_num": 2, "filename": "sample.pdf", "bbox_norm": [0.1, 0.5, 0.4, 0.6]}]},
+    "principal_amount_inr": {"confidence": 0.98, "sources": [{"page_num": 1, "filename": "sample.pdf", "bbox_norm": [0.1, 0.3, 0.4, 0.4]}]},
+    "interest_rate_percent_per_annum": {"confidence": 0.55, "sources": [{"page_num": 1, "filename": "sample.pdf", "bbox_norm": [0.1, 0.4, 0.4, 0.5]}]},
+    "emi_inr": {"confidence": 0, "sources": []},
+    "processing_fee_inr": {"confidence": 0.95, "sources": [{"page_num": 1, "filename": "sample.pdf", "bbox_norm": [0.1, 0.6, 0.4, 0.7]}]}
+  }
+}

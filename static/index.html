@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FinePrint Doctor</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>FinePrint Doctor</h1>
+    <p>Upload your loan or rent documents. We cross-check them against each other, calculate the rupee impact of every mismatch, and tell you what to ask the lender — in plain Hinglish, by voice if you like.</p>
+    <p id="health" class="muted">Checking API health…</p>
+  </header>
+
+  <main>
+    <section class="panel" id="documents-panel">
+      <h2>1. Documents</h2>
+      <p class="muted">Up to 3 documents, PDF/JPG/PNG, max 10 pages each: a sanction letter, loan agreement, and statement or rent receipt.</p>
+      <div class="dropzones">
+        <label class="dropzone">Sanction letter
+          <input type="file" id="file-sanction" accept=".pdf,.jpg,.jpeg,.png">
+        </label>
+        <label class="dropzone">Loan / rent agreement
+          <input type="file" id="file-agreement" accept=".pdf,.jpg,.jpeg,.png">
+        </label>
+        <label class="dropzone">Statement or rent receipt
+          <input type="file" id="file-third" accept=".pdf,.jpg,.jpeg,.png">
+        </label>
+      </div>
+      <div class="row">
+        <button id="load-sample" type="button">Load sample documents</button>
+        <button id="check" type="button" class="primary">Check my documents</button>
+      </div>
+      <p id="upload-status" role="status"></p>
+      <ul id="doc-progress" class="plain-list"></ul>
+    </section>
+
+    <section class="panel" id="findings-panel">
+      <h2>2. Findings</h2>
+      <p id="total-impact" class="total-impact"></p>
+      <div id="explanation"></div>
+      <p id="findings-empty" class="muted">No findings yet. Run a check to see mismatches with page citations and rupee impact.</p>
+      <div class="table-wrap" id="findings-wrap" hidden>
+        <table>
+          <thead>
+            <tr><th>Severity</th><th>Finding</th><th>Impact</th><th>Source</th></tr>
+          </thead>
+          <tbody id="findings-body"></tbody>
+        </table>
+      </div>
+      <h3>Questions to ask the lender</h3>
+      <ul id="lender-questions" class="plain-list"></ul>
+    </section>
+
+    <section class="panel" id="voice-panel">
+      <h2>3. Ask by voice</h2>
+      <p class="muted">Answers come only from your extracted, cited document data.</p>
+      <div class="row chips">
+        <button type="button" class="chip" data-q="Kya mujhe sign karna chahiye?">Kya mujhe sign karna chahiye?</button>
+        <button type="button" class="chip" data-q="Sabse zyada paisa kahan phans raha hai?">Sabse zyada paisa kahan phans raha hai?</button>
+      </div>
+      <div class="row">
+        <button id="record" type="button">Record question (max 30s)</button>
+        <span id="record-state" class="muted"></span>
+      </div>
+      <form id="text-form" class="row">
+        <input id="text-question" type="text" placeholder="Or type your question…" autocomplete="off">
+        <button id="ask-text" type="submit">Ask</button>
+      </form>
+      <p id="voice-status" role="status"></p>
+      <div id="transcript"></div>
+      <div id="answer-text"></div>
+      <audio id="answer-audio" controls hidden></audio>
+    </section>
+  </main>
+
+  <footer id="metrics-strip">
+    <h2>Metrics</h2>
+    <div id="metrics" class="muted">Run a check to see measured stage timings (p50/p95) and extraction cost.</div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
