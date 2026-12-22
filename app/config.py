@@ -51,4 +51,4 @@ def get_outputs_dir():
 
 
 def sarvam_key_present():
-    return bool(os.environ.get("SARVAM_API_KEY"))
+    return bool(os.environ.get("SARVAM_API_KEY")) and os.environ.get("SARVAM_API_KEY") != "xxxx"

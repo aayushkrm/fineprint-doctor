@@ -304,13 +304,13 @@ def delete_session(session_id: str, request: Request):
         raise HTTPException(404, "Session not found.")
     import shutil as _shutil
 
-    _shutil.rmtree(config.get_outputs_dir() / session_id, ignore_errors=True)
+    target = (config.get_outputs_dir() / session_id).resolve()
+    if target.parent == config.get_outputs_dir().resolve():
+        _shutil.rmtree(target, ignore_errors=True)
     return {"deleted": True, "session_id": session_id}
 
 
-@app.get("/sessions/{session_id}/documents/{doc_id}/file")
-def document_file(session_id: str, doc_id: str):
-    """Serve an uploaded/sample document so citation chips can open its source page."""
+def _resolve_session_doc(session_id, doc_id):
     if store.get_session(session_id) is None:
         raise HTTPException(404, "Session not found.")
     doc = next((d for d in store.list_documents(session_id) if d["id"] == doc_id), None)
@@ -320,12 +320,67 @@ def document_file(session_id: str, doc_id: str):
     allowed_roots = [(config.get_outputs_dir() / session_id).resolve(), DEMO_DIR.resolve()]
     if not path.exists() or not any(path.is_relative_to(root) for root in allowed_roots):
         raise HTTPException(404, "Document file not found.")
+    return doc, path
+
+
+@app.get("/sessions/{session_id}/documents/{doc_id}/file")
+def document_file(session_id: str, doc_id: str):
+    """Serve an uploaded/sample document so citation chips can open its source page."""
+    _doc, path = _resolve_session_doc(session_id, doc_id)
     media_types = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
     return FileResponse(
         path,
         media_type=media_types.get(path.suffix.lower(), "application/octet-stream"),
         headers={"X-Content-Type-Options": "nosniff"},
     )
+
+
+@app.get("/sessions/{session_id}/documents/{doc_id}/page-image")
+def document_page_image(session_id: str, doc_id: str, page: int = 1, bbox: str = ""):
+    """Render one source page with the cited region boxed (bbox_norm 0..1)."""
+    if page < 1:
+        raise HTTPException(400, "page must be >= 1.")
+    box = None
+    if bbox:
+        parts = bbox.split(",")
+        if len(parts) != 4:
+            raise HTTPException(400, "bbox must be x1,y1,x2,y2.")
+        try:
+            vals = [float(p) for p in parts]
+        except ValueError:
+            raise HTTPException(400, "bbox values must be numbers.")
+        if not all(0.0 <= v <= 1.0 for v in vals) or vals[2] <= vals[0] or vals[3] <= vals[1]:
+            raise HTTPException(400, "bbox must be normalized 0..1 with x2>x1 and y2>y1.")
+        box = vals
+    _doc, path = _resolve_session_doc(session_id, doc_id)
+    suffix = path.suffix.lower()
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw
+
+    if suffix == ".pdf":
+        import pymupdf
+
+        doc_pdf = pymupdf.open(str(path))
+        if page > len(doc_pdf):
+            raise HTTPException(404, "Page not found in document.")
+        pix = doc_pdf[page - 1].get_pixmap(matrix=pymupdf.Matrix(2, 2))
+        img = Image.open(BytesIO(pix.tobytes("png"))).convert("RGB")
+    elif suffix in (".jpg", ".jpeg", ".png"):
+        if page != 1:
+            raise HTTPException(404, "Page not found in document.")
+        img = Image.open(path).convert("RGB")
+    else:
+        raise HTTPException(400, "Unsupported document type for page preview.")
+    if box:
+        w, h = img.size
+        rect = [box[0] * w, box[1] * h, box[2] * w, box[3] * h]
+        draw = ImageDraw.Draw(img)
+        for off in range(3):
+            draw.rectangle([rect[0] - off, rect[1] - off, rect[2] + off, rect[3] + off], outline=(220, 38, 38))
+    out = BytesIO()
+    img.save(out, format="PNG")
+    return Response(content=out.getvalue(), media_type="image/png", headers={"X-Content-Type-Options": "nosniff"})
 
 
 def _doc_path(session_id, filename):

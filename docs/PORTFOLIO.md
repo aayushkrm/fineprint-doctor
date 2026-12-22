@@ -2,7 +2,7 @@
 
 **One-liner:** A Hinglish voice agent that cross-checks your rent/loan documents against each other, calculates the hidden-charge impact, and tells you exactly what to challenge before signing.
 
-**Demo:** [Guided walkthrough video (~50s, Hinglish narration)](demo/fineprint-doctor-demo.mp4) — assembled from live captures of the running app (including a real WebM voice-clip round-trip), narration spoken by an offline hi_IN voice reading Hinglish. Script: README “90-second demo script”.
+**Demo:** [Guided walkthrough video (65s, Hinglish narration)](demo/fineprint-doctor-demo.mp4) — assembled from live captures of the running app; narration is an offline hi_IN voice reading Hinglish, and the voice segment replays the product's own Bulbul answer audio. Script: README “90-second demo script”.
 
 ![FinePrint Doctor demo walkthrough](demo/demo.gif)
 
@@ -32,7 +32,7 @@ Stack: Python 3.12, FastAPI, official `sarvamai` SDK, SQLite (stdlib), single st
 - Voice round-trip: STT 0.7s → LLM 0.5s → TTS 2.6s; the browser’s WebM/Opus recording format was also verified end-to-end through `/voice/ask`.
 - Eval harness (24 synthetic cases × 2 layouts, schema v1): **376/376 fields exact; findings precision/recall/F1 = 1.00** (TP 28, FP 0, FN 0; schema v1 — schema-v2 cached rerun 16/16 loan cases perfect, rent/R11 cases pending credits); extract p50 4.3s / p95 8.0s; ₹50 total at ₹1/page list.
 - Robustness probes after the eval: a 3-page agreement extracted every field with correct per-page citations; a rotated/blurred photo-style multi-month receipt derived monthly rent ₹18,000 and a balance-due finding. Multi-month receipts (rent-for-period ÷ months, received/balance) are supported deterministically in schema v2.
-- Offline suite: 45 tests passing with zero API credits (calculator fixtures with hand-computed EMI values, rules, normalization, validator rejection, mocked voice).
+- Offline suite: 53 tests passing with zero API credits (calculator fixtures with hand-computed EMI values, rules, normalization, validator rejection, mocked voice).
 
 ## Hardest bug
 

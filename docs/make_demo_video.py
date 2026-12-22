@@ -2,7 +2,7 @@
 
 Source frames are real screenshots of the running app captured with the
 in-app browser (docs/demo/frames/). Hinglish narration is spoken offline by
-the macOS Lekha (hi_IN) voice and cached in outputs/demo-audio/ on first run
+the macOS Lekha (hi_IN) voice and cached in outputs/demo/audio/ on first run
 (Sarvam Bulbul TTS is the fallback where `say` is unavailable).
 Output: docs/demo/fineprint-doctor-demo.mp4 and docs/demo/demo.gif.
 Run from repo root: .venv/bin/python docs/make_demo_video.py

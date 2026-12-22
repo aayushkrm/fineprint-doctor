@@ -32,6 +32,7 @@
         <button id="load-sample" type="button">Load sample documents</button>
         <button id="load-cached" type="button">Load cached demo (no API credits)</button>
         <button id="check" type="button" class="primary">Check my documents</button>
+        <button id="delete-session" type="button" hidden>Delete this session</button>
       </div>
       <p id="cached-badge" class="badge sev-info" hidden>Cached demo data — precomputed extraction, no live API calls</p>
       <p id="upload-status" role="status"></p>
@@ -72,18 +73,20 @@
         <button id="send-voice-file" type="button">Transcribe &amp; answer</button>
       </div>
       <form id="text-form" class="row">
+        <label class="sr-only" for="text-question">Type your question</label>
         <input id="text-question" type="text" placeholder="Or type your question…" autocomplete="off">
         <button id="ask-text" type="submit">Ask</button>
       </form>
       <p id="voice-status" role="status"></p>
-      <div id="transcript"></div>
-      <div id="answer-text"></div>
+      <div id="transcript" aria-live="polite"></div>
+      <div id="answer-text" aria-live="polite"></div>
       <audio id="answer-audio" controls hidden></audio>
     </section>
   </main>
 
   <footer id="metrics-strip">
     <h2>Metrics</h2>
+    <div id="eval-summary"></div>
     <div id="metrics" class="muted">Run a check to see measured stage timings (p50/p95) and extraction cost.</div>
   </footer>
 

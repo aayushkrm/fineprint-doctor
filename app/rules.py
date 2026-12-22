@@ -1,4 +1,4 @@
-"""Deterministic cross-document checks R1-R10. Pure functions, no I/O.
+"""Deterministic cross-document checks R1-R11. Pure functions, no I/O.
 
 Missing or low-confidence inputs never produce a match/pass; critical gaps
 surface as needs_check findings (R10). Wording never claims illegality.

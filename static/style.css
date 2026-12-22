@@ -77,8 +77,13 @@ th, td { border-bottom: 1px solid #e4e9f2; padding: 9px 8px; vertical-align: top
   white-space: normal;
   overflow-wrap: anywhere;
 }
-a.citation { color: #1d4ed8; text-decoration: none; }
+a.citation { color: #1d4ed8; text-decoration: none; padding: 4px 8px; }
 a.citation:hover { text-decoration: underline; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
 .bubble {
   border-radius: 12px;
   padding: 10px 14px;

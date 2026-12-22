@@ -4,10 +4,61 @@
 
 const $ = (id) => document.getElementById(id);
 let sessionId = null;
+let sessionStatus = null;
 let pollTimer = null;
 let recorder = null;
 let mediaStream = null;
 let audioUrl = null;
+let qaSeq = 0;
+let qaInFlight = false;
+const SESSION_STORAGE_KEY = "fineprint_session_id";
+
+function setSession(id) {
+  sessionId = id;
+  sessionStatus = id ? sessionStatus : null;
+  try {
+    if (id) localStorage.setItem(SESSION_STORAGE_KEY, id);
+    else localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch (e) { /* storage unavailable (private mode) — in-memory only */ }
+  $("delete-session").hidden = !id;
+  updateVoiceControls();
+}
+
+function updateVoiceControls() {
+  const ready = sessionStatus === "done" && !qaInFlight;
+  for (const id of ["record", "send-voice-file", "text-question", "ask-text"]) {
+    const node = $(id);
+    if (node) node.disabled = !ready;
+  }
+  for (const chip of document.querySelectorAll(".chip")) chip.disabled = !ready;
+}
+
+function resetView() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  sessionStatus = null;
+  qaSeq += 1;
+  qaInFlight = false;
+  $("findings-body").textContent = "";
+  $("explanation").textContent = "";
+  $("lender-questions").textContent = "";
+  $("doc-progress").textContent = "";
+  $("total-impact").textContent = "";
+  $("findings-wrap").hidden = true;
+  const empty = $("findings-empty");
+  empty.hidden = false;
+  empty.textContent = "No findings yet. Run a check to see mismatches with page citations and rupee impact.";
+  renderMetrics({ status: "pending", metrics: {} });
+  $("transcript").textContent = "";
+  $("answer-text").textContent = "";
+  const audio = $("answer-audio");
+  audio.hidden = true;
+  audio.removeAttribute("src");
+  if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
+  $("voice-status").textContent = "";
+  $("cached-badge").hidden = true;
+  setStatus("");
+  updateVoiceControls();
+}
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -76,8 +127,11 @@ function renderFindings(state) {
   body.textContent = "";
   const findings = state.findings || [];
   const done = state.status === "done";
-  $("findings-empty").hidden = !(done && findings.length === 0);
-  if (done && findings.length === 0) {
+  const failed = state.status === "failed";
+  $("findings-empty").hidden = !(failed || (done && findings.length === 0));
+  if (failed) {
+    $("findings-empty").textContent = "This check could not finish. Your documents are listed above with their status — clear the file inputs or load samples, then press Check again.";
+  } else if (done && findings.length === 0) {
     $("findings-empty").textContent = "No mismatches found in the extracted values. Still read the documents yourself before signing.";
   }
   $("findings-wrap").hidden = findings.length === 0;
@@ -105,8 +159,13 @@ function renderFindings(state) {
       const label = cite.page_num ? `${name} p.${cite.page_num}` : name;
       if (cite.doc_id) {
         const link = el("a", "citation", label);
-        if (cite.bbox_norm) link.title = `Location on page: ${cite.bbox_norm.map((n) => Number(n).toFixed(3)).join(", ")}`;
-        link.href = `/sessions/${state.id}/documents/${cite.doc_id}/file#page=${cite.page_num || 1}`;
+        if (Array.isArray(cite.bbox_norm) && cite.bbox_norm.length === 4) {
+          link.title = "Open source page with the cited region highlighted";
+          const bbox = cite.bbox_norm.map((n) => Number(n).toFixed(4)).join(",");
+          link.href = `/sessions/${state.id}/documents/${cite.doc_id}/page-image?page=${cite.page_num || 1}&bbox=${bbox}`;
+        } else {
+          link.href = `/sessions/${state.id}/documents/${cite.doc_id}/file#page=${cite.page_num || 1}`;
+        }
         link.target = "_blank";
         link.rel = "noopener";
         citeTd.appendChild(link);
@@ -174,34 +233,43 @@ function renderMetrics(state) {
 }
 
 function renderState(state) {
+  sessionStatus = state.status;
+  $("delete-session").hidden = !sessionId;
   $("cached-badge").hidden = !state.cached_demo;
   renderDocuments(state);
   renderFindings(state);
   renderMetrics(state);
+  updateVoiceControls();
 }
 
 let pollInFlight = false;
 
 async function pollSession() {
   if (!sessionId || pollInFlight) return;
+  const sid = sessionId;
   pollInFlight = true;
   try {
-    const status = await fetchJson(`/sessions/${sessionId}/status`);
+    const status = await fetchJson(`/sessions/${sid}/status`);
+    if (sid !== sessionId) return;
+    sessionStatus = status.status;
     if (status.status === "done" || status.status === "failed") {
-      const state = await fetchJson(`/sessions/${sessionId}`);
+      const state = await fetchJson(`/sessions/${sid}`);
+      if (sid !== sessionId) return;
+      sessionStatus = state.status;
       renderState(state);
       clearInterval(pollTimer);
       pollTimer = null;
       $("check").disabled = false;
-      setStatus(state.status === "done" ? "Check complete." : "Check failed — see findings for what could not be read.");
+      setStatus(state.status === "done" ? "Check complete." : "This check could not finish — see the message in Findings, then press Check again.");
     } else {
       $("cached-badge").hidden = !status.cached_demo;
       renderDocuments({ status: status.status, documents: status.documents });
     }
   } catch (err) {
-    setStatus(`Could not load session: ${err.message}`);
+    if (sid === sessionId) setStatus(`Could not load session: ${err.message}`);
   } finally {
     pollInFlight = false;
+    if (sid === sessionId) updateVoiceControls();
   }
 }
 
@@ -222,7 +290,8 @@ $("load-sample").addEventListener("click", async () => {
     $("check").disabled = true;
     setStatus("Loading sample documents…");
     const created = await fetchJson("/sessions/sample", { method: "POST" });
-    sessionId = created.session_id;
+    resetView();
+    setSession(created.session_id);
     $("check").disabled = false;
     setStatus("Sample documents loaded. Press “Check my documents”.");
     await pollSession();
@@ -237,10 +306,12 @@ $("load-cached").addEventListener("click", async () => {
     $("check").disabled = true;
     setStatus("Loading cached demo data (no API calls)…");
     const created = await fetchJson("/sessions/sample?mode=cached", { method: "POST" });
-    sessionId = created.session_id;
-    $("cached-badge").hidden = !created.cached_demo;
-    setStatus("Cached demo loaded — findings below are precomputed from a real extraction. Ask a question by voice or text.");
+    resetView();
+    setSession(created.session_id);
     await pollSession();
+    if (sessionId === created.session_id) {
+      setStatus("Cached demo loaded — findings above are precomputed from a real extraction. Ask a question by voice or text.");
+    }
   } catch (err) {
     $("check").disabled = false;
     setStatus(`Could not load cached demo: ${err.message}`);
@@ -259,13 +330,26 @@ $("send-voice-file").addEventListener("click", async () => {
 $("check").addEventListener("click", async () => {
   try {
     const files = selectedFiles();
+    for (const file of files) {
+      const ext = (file.name.split(".").pop() || "").toLowerCase();
+      if (!["pdf", "jpg", "jpeg", "png"].includes(ext)) {
+        setStatus(`"${file.name}" is not a PDF/JPG/PNG file.`);
+        return;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        setStatus(`"${file.name}" is over 25 MB.`);
+        return;
+      }
+    }
     if (files.length) {
       $("check").disabled = true;
       setStatus("Uploading documents…");
       const form = new FormData();
       for (const file of files) form.append("files", file);
       const created = await fetchJson("/sessions", { method: "POST", body: form });
-      sessionId = created.session_id;
+      for (const id of ["file-sanction", "file-agreement", "file-third"]) $(id).value = "";
+      resetView();
+      setSession(created.session_id);
     } else if (!sessionId) {
       setStatus("Select documents above, or load the sample documents.");
       return;
@@ -278,7 +362,8 @@ $("check").addEventListener("click", async () => {
   }
 });
 
-function renderAnswer(data) {
+function renderAnswer(data, seq) {
+  if (seq !== undefined && seq !== qaSeq) return;
   const transcript = $("transcript");
   transcript.textContent = "";
   if (data.transcript) {
@@ -302,20 +387,31 @@ function renderAnswer(data) {
     audio.hidden = true;
   }
   const status = $("voice-status");
+  const parts = [];
+  if (data.cached_demo) parts.push("Cached demo answer — precomputed, no live API call.");
   if (data.error_stage) {
-    status.textContent = `Answer text is ready, but the ${data.error_stage} step failed. Please try again.`;
+    parts.push(`Answer text is ready, but the ${data.error_stage} step failed. Please try again.`);
   } else {
     const spans = data.spans_ms || {};
     const bits = Object.keys(spans).map((k) => `${k} ${formatMs(spans[k])}`);
-    status.textContent = bits.length ? `Timings: ${bits.join(" · ")}` : "";
+    if (bits.length) parts.push(`Timings: ${bits.join(" · ")}`);
   }
+  status.textContent = parts.join(" ");
+}
+
+function qaReady() {
+  if (!sessionId || sessionStatus !== "done") {
+    $("voice-status").textContent = "Run a document check first and wait for it to finish, then ask a question.";
+    return false;
+  }
+  return true;
 }
 
 async function askText(question) {
-  if (!sessionId) {
-    $("voice-status").textContent = "Run a document check first, then ask a question.";
-    return;
-  }
+  if (!qaReady() || qaInFlight) return;
+  const mySeq = ++qaSeq;
+  qaInFlight = true;
+  updateVoiceControls();
   $("voice-status").textContent = "Thinking…";
   try {
     const data = await fetchJson("/text/ask", {
@@ -323,26 +419,30 @@ async function askText(question) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: sessionId, question }),
     });
-    renderAnswer(data);
+    renderAnswer(data, mySeq);
   } catch (err) {
-    $("voice-status").textContent = `Error: ${err.message}`;
+    if (mySeq === qaSeq) $("voice-status").textContent = `Error: ${err.message}`;
+  } finally {
+    if (mySeq === qaSeq) { qaInFlight = false; updateVoiceControls(); }
   }
 }
 
 async function askVoice(blob) {
-  if (!sessionId) {
-    $("voice-status").textContent = "Run a document check first, then ask a question.";
-    return;
-  }
+  if (!qaReady() || qaInFlight) return;
+  const mySeq = ++qaSeq;
+  qaInFlight = true;
+  updateVoiceControls();
   $("voice-status").textContent = "Sending your question…";
   const form = new FormData();
   form.append("session_id", sessionId);
   form.append("audio", blob, "question.webm");
   try {
     const data = await fetchJson("/voice/ask", { method: "POST", body: form });
-    renderAnswer(data);
+    renderAnswer(data, mySeq);
   } catch (err) {
-    $("voice-status").textContent = `Error: ${err.message}`;
+    if (mySeq === qaSeq) $("voice-status").textContent = `Error: ${err.message}`;
+  } finally {
+    if (mySeq === qaSeq) { qaInFlight = false; updateVoiceControls(); }
   }
 }
 
@@ -365,24 +465,25 @@ $("record").addEventListener("click", async () => {
   try {
     mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     recorder = new MediaRecorder(mediaStream);
+    const rec = recorder;
     const chunks = [];
-    recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-    recorder.onstop = () => {
+    rec.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+    rec.onstop = () => {
       btn.textContent = "Record question (max 30s)";
       btn.classList.remove("recording");
       $("record-state").textContent = "";
       if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop());
       mediaStream = null;
-      const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+      const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
       askVoice(blob);
     };
-    recorder.start();
+    rec.start();
     btn.textContent = "Stop recording";
     btn.classList.add("recording");
     setTimeout(() => {
-      if (recorder && recorder.state === "recording") {
+      if (rec.state === "recording") {
         $("record-state").textContent = "30 seconds — stopping.";
-        recorder.stop();
+        rec.stop();
       }
     }, 30000);
   } catch (err) {
@@ -404,8 +505,8 @@ async function loadHealthAndEval() {
     if (evalData.available && evalData.report) {
       const report = evalData.report;
       const overall = report.overall || {};
-      const box = $("metrics");
-      if (box.textContent.includes("Run a check")) box.textContent = "";
+      const box = $("eval-summary");
+      box.textContent = "";
       const p = document.createElement("p");
       let text = `Latest eval run: ${report.cases_run}/${report.cases_total} cases`;
       if (overall.precision !== undefined && overall.precision !== null) {
@@ -417,4 +518,40 @@ async function loadHealthAndEval() {
   } catch (err) { /* metrics strip still shows session timings after a run */ }
 }
 
+$("delete-session").addEventListener("click", async () => {
+  if (!sessionId) return;
+  const id = sessionId;
+  try {
+    await fetchJson(`/sessions/${id}`, { method: "DELETE" });
+    setSession(null);
+    resetView();
+    setStatus("Session deleted.");
+  } catch (err) {
+    setStatus(`Could not delete session: ${err.message}`);
+  }
+});
+
+async function restoreSession() {
+  let saved = null;
+  try { saved = localStorage.getItem(SESSION_STORAGE_KEY); } catch (e) { /* ignore */ }
+  if (!saved) return;
+  try {
+    const status = await fetchJson(`/sessions/${saved}/status`);
+    setSession(saved);
+    sessionStatus = status.status;
+    if (status.status === "done" || status.status === "failed") {
+      const state = await fetchJson(`/sessions/${saved}`);
+      sessionStatus = state.status;
+      renderState(state);
+    } else {
+      startPolling();
+    }
+    setStatus("Restored your last session.");
+  } catch (err) {
+    try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) { /* ignore */ }
+  }
+}
+
+updateVoiceControls();
 loadHealthAndEval();
+restoreSession();
