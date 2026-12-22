@@ -1,0 +1,23 @@
+{
+  "multipage_loan_agreement.pdf": {
+    "document_type": "loan_agreement",
+    "lender_name": "North Bank",
+    "borrower_name": "Priya Nair",
+    "principal_amount_inr": 750000,
+    "interest_rate_percent_per_annum": 12.5,
+    "processing_fee_inr": 6000,
+    "prepayment_penalty_percent": 1.5,
+    "late_fee_inr": 750,
+    "tenure_months": 84,
+    "emi_inr": 13440.93
+  },
+  "photo_rent_receipt.jpg": {
+    "document_type": "rent_receipt",
+    "lender_name": "Meena Rao",
+    "borrower_name": "Aarav Shah",
+    "rent_period_months": 3,
+    "rent_for_period_inr": 54000,
+    "amount_received_inr": 50000,
+    "balance_due_inr": 7600
+  }
+}

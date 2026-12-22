@@ -74,7 +74,8 @@ th, td { border-bottom: 1px solid #e4e9f2; padding: 9px 8px; vertical-align: top
   padding: 1px 7px;
   margin: 2px 3px 2px 0;
   font-size: 0.82rem;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .bubble {
   border-radius: 12px;

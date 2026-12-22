@@ -2,6 +2,10 @@
 
 > A Hinglish voice agent that cross-checks your rent/loan documents against each other, calculates the hidden-charge impact, and tells you exactly what to challenge before signing.
 
+**Demo:** [guided walkthrough video (40s, narrated)](docs/demo/fineprint-doctor-demo.mp4) · assembled from live UI captures with Sarvam TTS narration
+
+![FinePrint Doctor demo walkthrough](docs/demo/demo.gif)
+
 Upload up to 3 documents (sanction letter, loan agreement, bank statement — or rent agreement + receipts). The agent extracts every money-relevant field **with page citations and confidence**, deterministic code cross-checks the documents and calculates the ₹ impact of every mismatch with `Decimal` (never LLM arithmetic), an LLM only *narrates* the verified findings in plain Hinglish, and you can ask follow-up questions **by voice** and hear spoken answers grounded only in that cited data. No legal advice — output is always “flag / ask the lender to confirm in writing.”
 
 ## Architecture
@@ -75,6 +79,8 @@ Models used, and why: Document AI Extract (schema'd fields + citations/confidenc
 | Voice round-trip (live, same session) | STT 0.71s → LLM 0.51s → TTS 2.65s; transcript was the Hinglish question, answer cited both pages and the ₹38,269.80 figure |
 | Eval (full: 24/24 cases, schema v1) | Extraction 376/376 fields; findings precision/recall/F1 = 1.00 (TP 28, FP 0, FN 0 across R1–R10); extract latency p50 4.3s / p95 8.0s (sequential runner, n=50 incl. 3 cache hits); cost ₹50 total (= ₹3 partial run + ₹47 new pages in the full run, at ₹1/page basic list) |
 | Multi-month receipt check (user-provided sample, schema v2) | Extracted period 6 months + rent-for-period ₹180,000 → derived monthly rent ₹30,000 (deterministic division in code, confidence 0.79); amount received ₹100,000 / balance due ₹100,000 → single R11 info finding, no R10 |
+| Messy-document probes (synthetic, not in the 24-case eval) | 3-page loan agreement: every ground-truth field exact with correct per-page citations (p.1/p.2/p.3), 11.3s for 3 pages. Rotated + blurred + JPEG photo-style receipt: every field exact, derived monthly rent ₹18,000 (₹54,000 ÷ 3), single R11 finding |
+| Browser voice format (WebM/Opus) | A WebM/Opus recording (the format `MediaRecorder` produces) converts and transcribes exactly through `POST /voice/ask` (HTTP 200, grounded Hindi answer, no error stage) |
 | Document AI latency observed overall | ~8–47s per page depending on run/load (async job; poll, don't block) |
 
 ## 90-second demo script
@@ -91,7 +97,7 @@ Models used, and why: Document AI Extract (schema'd fields + citations/confidenc
 ## Limitations
 
 - The full 24-case eval (376/376 fields, P/R/F1 1.00) was run under schema v1. Schema v2 (multi-month receipt fields, below) was added afterwards and verified by unit tests, a live user-provided receipt, and a rent_clean regression spot-check — the full suite has **not** been rerun under v2 (the schema change invalidates the eval cache; a rerun would cost another ~₹50).
-- No demo video is recorded in this repo yet — the script above is the shot list.
+- The demo video is a guided walkthrough assembled from live UI captures with Sarvam-TTS narration (`docs/make_demo_video.py`), not a raw screencast; the browser microphone path itself was verified at the API level with a WebM/Opus recording rather than captured on camera.
 - Voice is REST-only (≤30s questions, chunked answers); WebSocket streaming is a stretch goal.
 - Upload guardrails (≤3 files, ≤10 pages/file, ≤25MB, PDF/JPG/PNG) are enforced in-app; the PDF page count is an approximation (object-header count), adequate for this demo’s PDFs.
 - Rent escalation (R8) uses fractional years (`days/365.25`); rent receipts carry no dedicated period-date field in the fixed extract schema, so the receipt’s start date is used when present.
@@ -101,4 +107,4 @@ Models used, and why: Document AI Extract (schema'd fields + citations/confidenc
 
 - Phases 0–6 implemented and gated: env/SDK verification, offline core (calculator/normalize/rules/findings/store, 20 tests), live Document AI pipeline, synthetic eval set (12 scenarios × 2 variants = 24 cases, 50 PDFs + ground truth), LLM narration with citation validator + template fallback, full UI, voice pipeline (mocked tests + one live round-trip).
 - Phase 7: eval runner implemented with caching; **full 24-case live run completed under schema v1** (metrics above; `eval/report.json`). Schema v2 afterwards added `rent_period_months`, `rent_for_period_inr`, `amount_received_inr`, `balance_due_inr`, deterministic monthly derivation in normalization, and an R11 balance-due info rule — verified live on a real multi-month receipt sample plus unit tests (34 passed) and a rent_clean regression check.
-- Phase 8: this README; demo video and portfolio/tutorial drafts pending. A private GitHub remote exists and is pushed; `.env`, `.venv/`, `outputs/`, `eval/cache/` and `eval/cases/` remain gitignored and uncommitted.
+- Phase 8: this README, `docs/PORTFOLIO.md` (one-pager), `docs/TUTORIAL.md` (draft post), and the guided demo video (`docs/demo/fineprint-doctor-demo.mp4` + `demo.gif`, generator in `docs/make_demo_video.py`). The GitHub repo is public and pushed; `.env`, `.venv/`, `outputs/`, `eval/cache/` and `eval/cases/` remain gitignored and uncommitted.
