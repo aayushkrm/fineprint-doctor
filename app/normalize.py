@@ -1,5 +1,6 @@
 """Extract result + annotations -> list[FieldValue]. Pure functions, no I/O."""
 from dataclasses import dataclass, field as dc_field
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any
 
 from .config import LOW_CONFIDENCE
@@ -96,4 +97,42 @@ def normalize_result(doc_id, result, annotations=None, filename=None, doc_type=N
                 status=status,
             )
         )
+
+    # Deterministic derivation: monthly rent from a multi-month period amount.
+    # e.g. a receipt covering Apr-Sep 2022 with rent-for-period 180000 over
+    # 6 months yields a derived monthly rent of 30000. This is code dividing
+    # two extracted numbers (confidence = the weaker of the two, citations =
+    # the period-amount sources) — never an extractor/LLM invention. A directly
+    # extracted monthly rent, when present, is never overridden.
+    by_field = {f.field: f for f in fields}
+    monthly = by_field.get("monthly_rent_inr")
+    if monthly is None or monthly.value is None:
+        amount = by_field.get("rent_for_period_inr")
+        months_fv = by_field.get("rent_period_months")
+        if (
+            amount is not None and amount.value is not None
+            and months_fv is not None and months_fv.value is not None
+        ):
+            try:
+                amount_dec = Decimal(str(amount.value))
+                months_dec = Decimal(str(months_fv.value))
+            except InvalidOperation:
+                amount_dec = months_dec = None
+            if amount_dec is not None and months_dec is not None and months_dec > 0:
+                derived = (amount_dec / months_dec).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                confidence = min(amount.confidence, months_fv.confidence)
+                status = "ok" if confidence >= LOW_CONFIDENCE else "low_confidence"
+                if monthly is None:
+                    fields.append(FieldValue(
+                        doc_id=doc_id, doc_type=resolved_type, field="monthly_rent_inr",
+                        value=float(derived), confidence=confidence,
+                        sources=list(amount.sources), status=status,
+                    ))
+                else:
+                    monthly.value = float(derived)
+                    monthly.confidence = confidence
+                    monthly.sources = list(amount.sources)
+                    monthly.status = status
     return fields

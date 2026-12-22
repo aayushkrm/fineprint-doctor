@@ -166,3 +166,16 @@ def test_findings_total_and_ranking():
     as_dict = result.to_dict()
     assert as_dict["total_impact_inr"] == "38269.80"
     assert as_dict["findings"][0]["impact_inr"] == "38269.80"
+
+
+def test_r11_balance_due_info_finding():
+    fields = doc("rr9", "rent_receipt", {
+        "document_type": "rent_receipt", "monthly_rent_inr": 30000,
+        "amount_received_inr": 100000, "balance_due_inr": 100000,
+    })
+    found = evaluate(fields)
+    assert [f.rule_id for f in found] == ["R11"]
+    assert found[0].severity == "info"
+    assert found[0].impact_inr is None  # balance due is not summed as extra impact
+    result = findings.assemble(fields)
+    assert result.total_impact_inr == Decimal("0")

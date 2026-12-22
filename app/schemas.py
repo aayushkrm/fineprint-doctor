@@ -21,6 +21,10 @@ EXTRACT_SCHEMA = {
         "notice_period_days": {"type": "number", "description": "Notice period in days, if stated"},
         "agreement_start_date": {"type": "string", "description": "Start date as YYYY-MM-DD"},
         "total_charges_inr": {"type": "number", "description": "Sum of all charges/fees listed in a statement, in INR"},
+        "rent_period_months": {"type": "number", "description": "Number of months covered by a rent receipt or rent amount, counted inclusively from any stated period (for example April 2022 to September 2022 is 6 months). Use 1 for a one-month receipt."},
+        "rent_for_period_inr": {"type": "number", "description": "Rent amount for the WHOLE period covered, in INR, number only, excluding separable water/electricity/tax-type charges if they are listed separately. For a one-month receipt this equals the monthly rent."},
+        "amount_received_inr": {"type": "number", "description": "Amount actually received or paid according to the document, in INR, number only"},
+        "balance_due_inr": {"type": "number", "description": "Balance amount still due according to the document, in INR, number only"},
     },
 }
 

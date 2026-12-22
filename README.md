@@ -15,7 +15,7 @@ FastAPI (app/main.py) ──spans──> metrics (p50/p95, cost) ──> SQLite 
   ├─ per document (parallel threads):
   |    Sarvam Document AI Extract (1 job/doc, schema JSON string)
   |      -> normalize (FieldValue: value + confidence + page/bbox citations)
-  ├─ rules R1–R10 (pure, Decimal calculator) -> findings + ₹ impacts
+  ├─ rules R1–R11 (pure, Decimal calculator) -> findings + ₹ impacts
   ├─ narration: sarvam-105b over verified findings only
   |    -> citation/number validator -> else templated explanation
   └─ voice Q&A: Saaras:v4 codemix STT -> sarvam-105b-conversations
@@ -65,7 +65,7 @@ No guessed parameters: signatures were inspected locally and cross-checked with 
 
 Models used, and why: Document AI Extract (schema'd fields + citations/confidence per document), `sarvam-105b` (reasoning model to narrate verified findings), `sarvam-105b-conversations` (dialogue-tuned, low latency for voice), `saaras:v4` codemix (Hinglish questions), `bulbul:v4-flash` hi-IN (spoken Hindi answers).
 
-## Metrics (measured, partial — see Status)
+## Metrics (measured — see Status for schema-version notes)
 
 | Measurement | Value |
 |---|---|
@@ -73,7 +73,8 @@ Models used, and why: Document AI Extract (schema'd fields + citations/confidenc
 | Demo pipeline (3 sample PDFs, extracted in parallel) | `completed` in 9.7s total; ~8.0–8.1s per 1-page doc; cost ₹3.00 (3 pages × ₹1 basic) |
 | Demo findings | R1 interest mismatch (11.5% vs 14%) — extra interest **₹38,269.80**, citations sanction p.1 + agreement p.1; no other findings |
 | Voice round-trip (live, same session) | STT 0.71s → LLM 0.51s → TTS 2.65s; transcript was the Hinglish question, answer cited both pages and the ₹38,269.80 figure |
-| Eval (partial: 1 of 24 cases, cached) | Extraction 20/20 fields; precision/recall/F1 = 1.00 (R1 only); extract latency p50 10.8s / p95 14.0s sequential (n=3); cost ₹3.00 |
+| Eval (full: 24/24 cases, schema v1) | Extraction 376/376 fields; findings precision/recall/F1 = 1.00 (TP 28, FP 0, FN 0 across R1–R10); extract latency p50 4.3s / p95 8.0s (sequential runner, n=50 incl. 3 cache hits); cost ₹50 total (= ₹3 partial run + ₹47 new pages in the full run, at ₹1/page basic list) |
+| Multi-month receipt check (user-provided sample, schema v2) | Extracted period 6 months + rent-for-period ₹180,000 → derived monthly rent ₹30,000 (deterministic division in code, confidence 0.79); amount received ₹100,000 / balance due ₹100,000 → single R11 info finding, no R10 |
 | Document AI latency observed overall | ~8–47s per page depending on run/load (async job; poll, don't block) |
 
 ## 90-second demo script
@@ -89,7 +90,7 @@ Models used, and why: Document AI Extract (schema'd fields + citations/confidenc
 
 ## Limitations
 
-- Eval is **partial**: 1/24 cases run live (see Status). The remaining 47 one-page documents are estimated at ₹47 at list price plus sequential runtime; extraction quality on the faded-scan and paragraph-layout variants is not yet measured.
+- The full 24-case eval (376/376 fields, P/R/F1 1.00) was run under schema v1. Schema v2 (multi-month receipt fields, below) was added afterwards and verified by unit tests, a live user-provided receipt, and a rent_clean regression spot-check — the full suite has **not** been rerun under v2 (the schema change invalidates the eval cache; a rerun would cost another ~₹50).
 - No demo video is recorded in this repo yet — the script above is the shot list.
 - Voice is REST-only (≤30s questions, chunked answers); WebSocket streaming is a stretch goal.
 - Upload guardrails (≤3 files, ≤10 pages/file, ≤25MB, PDF/JPG/PNG) are enforced in-app; the PDF page count is an approximation (object-header count), adequate for this demo’s PDFs.
@@ -99,5 +100,5 @@ Models used, and why: Document AI Extract (schema'd fields + citations/confidenc
 ## Status
 
 - Phases 0–6 implemented and gated: env/SDK verification, offline core (calculator/normalize/rules/findings/store, 20 tests), live Document AI pipeline, synthetic eval set (12 scenarios × 2 variants = 24 cases, 50 PDFs + ground truth), LLM narration with citation validator + template fallback, full UI, voice pipeline (mocked tests + one live round-trip).
-- Phase 7: eval runner implemented with caching; **1-case partial run** done (metrics above). Full 24-case live run pending.
-- Phase 8: this README; demo video and portfolio/tutorial drafts pending. The git repo is local — no GitHub remote created/pushed yet. Before pushing anywhere, confirm `git status` shows no `.env`, `.venv/`, `outputs/`, `eval/cache/` or `eval/cases/`.
+- Phase 7: eval runner implemented with caching; **full 24-case live run completed under schema v1** (metrics above; `eval/report.json`). Schema v2 afterwards added `rent_period_months`, `rent_for_period_inr`, `amount_received_inr`, `balance_due_inr`, deterministic monthly derivation in normalization, and an R11 balance-due info rule — verified live on a real multi-month receipt sample plus unit tests (34 passed) and a rent_clean regression check.
+- Phase 8: this README; demo video and portfolio/tutorial drafts pending. A private GitHub remote exists and is pushed; `.env`, `.venv/`, `outputs/`, `eval/cache/` and `eval/cases/` remain gitignored and uncommitted.

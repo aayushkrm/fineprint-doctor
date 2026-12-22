@@ -45,3 +45,55 @@ def test_normalize_missing_annotations_and_extra_source_keys():
 def test_normalize_empty_payload():
     assert normalize_result("doc3", {}, {}) == []
     assert normalize_result("doc3", None, None) == []
+
+
+def _period_fields(monthly, amount, months, amount_conf=0.99, months_conf=0.9):
+    result = {
+        "document_type": "rent_receipt",
+        "monthly_rent_inr": monthly,
+        "rent_for_period_inr": amount,
+        "rent_period_months": months,
+    }
+    annotations = {
+        "document_type": {"confidence": 0.98, "sources": [{"page_num": 1, "filename": "r.pdf"}]},
+        "monthly_rent_inr": {"confidence": 0, "sources": []},
+        "rent_for_period_inr": {"confidence": amount_conf, "sources": [{"page_num": 1, "filename": "r.pdf", "bbox_norm": [0.1, 0.2, 0.3, 0.4]}]},
+        "rent_period_months": {"confidence": months_conf, "sources": [{"page_num": 1, "filename": "r.pdf"}]},
+    }
+    return _by_field(normalize_result("doc4", result, annotations, filename="r.pdf"))
+
+
+def test_derived_monthly_rent_from_multi_month_period():
+    fields = _period_fields(None, 180000, 6)
+    monthly = fields["monthly_rent_inr"]
+    assert monthly.value == 30000.0
+    assert monthly.status == "ok"
+    assert monthly.confidence == 0.9  # weaker of amount/months confidences
+    assert monthly.sources[0].page_num == 1  # citation follows the period amount
+
+
+def test_derived_monthly_rent_not_overriding_direct_value():
+    fields = _period_fields(31000, 180000, 6)
+    # Direct value present in fixture annotations has confidence 0 in _period_fields;
+    # give it a proper annotation inline:
+    result = {
+        "document_type": "rent_receipt", "monthly_rent_inr": 31000,
+        "rent_for_period_inr": 180000, "rent_period_months": 6,
+    }
+    annotations = {
+        "document_type": {"confidence": 0.98, "sources": []},
+        "monthly_rent_inr": {"confidence": 0.97, "sources": [{"page_num": 1, "filename": "r.pdf"}]},
+        "rent_for_period_inr": {"confidence": 0.99, "sources": []},
+        "rent_period_months": {"confidence": 0.9, "sources": []},
+    }
+    fields = _by_field(normalize_result("doc5", result, annotations, filename="r.pdf"))
+    assert fields["monthly_rent_inr"].value == 31000
+
+
+def test_derived_monthly_rent_low_confidence_and_zero_months():
+    low = _period_fields(None, 180000, 6, months_conf=0.5)
+    assert low["monthly_rent_inr"].status == "low_confidence"
+    assert low["monthly_rent_inr"].value == 30000.0
+    zero = _period_fields(None, 180000, 0)
+    assert zero["monthly_rent_inr"].value is None
+    assert zero["monthly_rent_inr"].status == "missing"

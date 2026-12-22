@@ -363,4 +363,24 @@ def evaluate(field_values):
                     f"Please confirm the {label} in writing, since it could not be verified from the document.",
                 )
 
+    # R11 balance due shown on a document (info only; not summed as extra impact)
+    for doc in docs.values():
+        balance_fv = _get(doc, "balance_due_inr")
+        if balance_fv and _dec(balance_fv.value) is not None and _dec(balance_fv.value) > 0:
+            received_fv = _get(doc, "amount_received_inr")
+            received_txt = (
+                f" Amount received shown: {_fmt_money(_dec(received_fv.value))}."
+                if received_fv else ""
+            )
+            citations = [_citation(balance_fv)]
+            if received_fv:
+                citations.append(_citation(received_fv))
+            add(
+                "R11", "info", "Balance due shown on document",
+                f"This document shows a balance due of {_fmt_money(_dec(balance_fv.value))}.{received_txt} "
+                "Please ask for confirmation in writing of what is paid and what remains.",
+                None, citations,
+                "Please confirm in writing the amount received and the balance still due shown on this document.",
+            )
+
     return findings
