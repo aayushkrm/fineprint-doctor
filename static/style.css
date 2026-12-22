@@ -77,6 +77,8 @@ th, td { border-bottom: 1px solid #e4e9f2; padding: 9px 8px; vertical-align: top
   white-space: normal;
   overflow-wrap: anywhere;
 }
+a.citation { color: #1d4ed8; text-decoration: none; }
+a.citation:hover { text-decoration: underline; }
 .bubble {
   border-radius: 12px;
   padding: 10px 14px;

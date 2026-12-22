@@ -7,7 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import config, findings as findings_module, metrics, normalize, prompts, sarvam_client, store, voice
@@ -128,6 +128,22 @@ def _state_or_404(session_id):
 @app.get("/sessions/{session_id}")
 def get_session(session_id: str):
     return _state_or_404(session_id)
+
+
+@app.get("/sessions/{session_id}/documents/{doc_id}/file")
+def document_file(session_id: str, doc_id: str):
+    """Serve an uploaded/sample document so citation chips can open its source page."""
+    if store.get_session(session_id) is None:
+        raise HTTPException(404, "Session not found.")
+    doc = next((d for d in store.list_documents(session_id) if d["id"] == doc_id), None)
+    if doc is None:
+        raise HTTPException(404, "Document not found in this session.")
+    path = _doc_path(session_id, doc["filename"]).resolve()
+    allowed_roots = [(config.get_outputs_dir() / session_id).resolve(), DEMO_DIR.resolve()]
+    if not path.exists() or not any(path.is_relative_to(root) for root in allowed_roots):
+        raise HTTPException(404, "Document file not found.")
+    media_types = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
+    return FileResponse(path, media_type=media_types.get(path.suffix.lower(), "application/octet-stream"))
 
 
 def _doc_path(session_id, filename):
@@ -316,3 +332,8 @@ def evals_latest():
 @app.get("/")
 def index():
     return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return Response(status_code=204)

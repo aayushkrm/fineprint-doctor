@@ -5,3 +5,4 @@ outputs/
 eval/cache/
 eval/cases/
 .pytest_cache/
+.DS_Store

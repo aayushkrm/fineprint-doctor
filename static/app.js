@@ -103,7 +103,15 @@ function renderFindings(state) {
     for (const cite of finding.citations || []) {
       const name = cite.filename || cite.doc_id || "document";
       const label = cite.page_num ? `${name} p.${cite.page_num}` : name;
-      citeTd.appendChild(el("span", "citation", label));
+      if (cite.doc_id) {
+        const link = el("a", "citation", label);
+        link.href = `/sessions/${state.id}/documents/${cite.doc_id}/file#page=${cite.page_num || 1}`;
+        link.target = "_blank";
+        link.rel = "noopener";
+        citeTd.appendChild(link);
+      } else {
+        citeTd.appendChild(el("span", "citation", label));
+      }
     }
     if (!(finding.citations || []).length) citeTd.textContent = "—";
     tr.appendChild(citeTd);
