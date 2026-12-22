@@ -44,6 +44,27 @@ def test_cached_demo_qa_makes_no_api_calls(cached_session, monkeypatch):
     assert body["audio_wav_base64"]
 
 
+def test_oversized_page_count_pdf_rejected():
+    import io
+
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    for i in range(11):
+        c.drawString(72, 720, f"Page {i + 1}")
+        c.showPage()
+    c.save()
+    with TestClient(app) as client:
+        resp = client.post(
+            "/sessions",
+            files=[("files", ("many.pdf", buf.getvalue(), "application/pdf"))],
+        )
+    assert resp.status_code == 400
+    assert "pages" in resp.json()["detail"]
+
+
 def test_magic_byte_validation_rejects_renamed_file():
     with TestClient(app) as client:
         resp = client.post(

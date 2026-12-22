@@ -2,7 +2,7 @@
 
 **One-liner:** A Hinglish voice agent that cross-checks your rent/loan documents against each other, calculates the hidden-charge impact, and tells you exactly what to challenge before signing.
 
-**Demo:** [Guided walkthrough video (40s, narrated)](demo/fineprint-doctor-demo.mp4) — assembled from live captures of the running app, narration generated with Sarvam TTS. Script: README “90-second demo script”.
+**Demo:** [Guided walkthrough video (~50s, Hinglish narration)](demo/fineprint-doctor-demo.mp4) — assembled from live captures of the running app (including a real WebM voice-clip round-trip), narration spoken by an offline hi_IN voice reading Hinglish. Script: README “90-second demo script”.
 
 ![FinePrint Doctor demo walkthrough](demo/demo.gif)
 

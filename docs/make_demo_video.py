@@ -1,8 +1,9 @@
 """Assemble the demo walkthrough video from live UI captures + Sarvam TTS narration.
 
 Source frames are real screenshots of the running app captured with the
-in-app browser (docs/demo/frames/). Narration is generated with Sarvam
-Bulbul TTS and cached in outputs/demo-audio/ on first run.
+in-app browser (docs/demo/frames/). Hinglish narration is spoken offline by
+the macOS Lekha (hi_IN) voice and cached in outputs/demo-audio/ on first run
+(Sarvam Bulbul TTS is the fallback where `say` is unavailable).
 Output: docs/demo/fineprint-doctor-demo.mp4 and docs/demo/demo.gif.
 Run from repo root: .venv/bin/python docs/make_demo_video.py
 (needs imageio-ffmpeg in the venv for the ffmpeg binary)
@@ -66,25 +67,25 @@ SEGMENTS = [
         "frame": "01-intro.png",
         "title": "1 · Upload documents",
         "caption": "Sample loan set loaded. Or upload your own sanction letter, agreement and statement.",
-        "narration": "This is FinePrint Doctor. Upload your loan or rent documents, and we cross-check them against each other, before you sign.",
+        "narration": "Yeh hai FinePrint Doctor. Apne loan ya rent documents upload karo, aur sign karne se pehle unhe ek dusre se cross-check karo.",
     },
     {
         "frame": "02-findings.png",
         "title": "2 · Findings with rupee impact",
         "caption": "Interest 11.5% vs 14% → Rs. 38,269.80 extra. Deterministic code calculates; the LLM only narrates.",
-        "narration": "Sarvam Document AI extracts each field with page citations. Deterministic code calculates the impact. This interest mismatch costs thirty-eight thousand, two hundred sixty-nine rupees. The language model only narrates verified findings.",
+        "narration": "Har document se Sarvam Document AI fields nikalta hai, page citations ke saath. Phir deterministic code har mismatch ka rupee impact calculate karta hai. Yeh interest mismatch lagbhag adtis hazaar do sau unhattar rupaye ka hai. Language model sirf verified findings explain karta hai.",
     },
     {
         "frame": "03-voice.png",
         "title": "3 · Ask by voice, in Hinglish",
         "caption": "A real WebM voice clip: transcribed, answered only from cited data, spoken back.",
-        "narration": "Ask by voice in Hinglish. The answer is grounded only in the extracted, cited data, and spoken back to you.",
+        "narration": "Ab voice clip bhejo. Saaras tumhara Hinglish sawal sunta hai, aur jawab sirf extracted, cited data se banta hai. Phir wahi jawab bolkar sunaya jata hai.",
     },
     {
         "frame": None,
         "title": "Measured, not claimed.",
         "caption": "Eval schema-v1: 376/376 fields, P/R/F1 1.00 (24 cases). Schema-v2 cached rerun: 16/16 perfect, remainder pending credits. Voice: STT 0.7s · LLM 0.5s · TTS 2.6s. Ask the lender, in writing, before you sign.",
-        "narration": "Every number traces to a citation, and latency and cost are measured live. FinePrint Doctor: ask the lender, in writing, before you sign.",
+        "narration": "Har number ek citation tak trace hota hai, aur latency aur cost live measure hote hain. FinePrint Doctor. Sign karne se pehle lender se likhit mein confirm karo.",
     },
 ]
 
@@ -116,15 +117,22 @@ def render_segment(spec, index):
     return out
 
 
-def ensure_narration(index, text):
+def ensure_narration(index, text, ffmpeg):
+    """Narration cache: macOS Lekha (hi_IN) speaks roman Hinglish offline;
+    falls back to Sarvam Bulbul TTS if `say` is unavailable."""
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
-    wav_path = AUDIO_DIR / f"segment-{index}.wav"
+    wav_path = AUDIO_DIR / f"segment-{index}-hinglish.wav"
     if not wav_path.exists():
-        from app.sarvam_client import speak
+        aiff_path = AUDIO_DIR / f"segment-{index}-hinglish.aiff"
+        try:
+            subprocess.run(["say", "-v", "Lekha", "-o", str(aiff_path), text], check=True, capture_output=True, text=True)
+            run_ffmpeg([ffmpeg, "-y", "-i", str(aiff_path), "-ar", "22050", "-ac", "1", str(wav_path)])
+        except Exception:
+            from app.sarvam_client import speak
 
-        wav_path.write_bytes(speak(
-            text, language_code="en-IN", speaker="simran_en_customer", model="bulbul:v4-flash"
-        ))
+            wav_path.write_bytes(speak(
+                text, language_code="en-IN", speaker="simran_en_customer", model="bulbul:v4-flash"
+            ))
         print(f"generated narration segment {index}")
     with wave.open(str(wav_path)) as wf:
         return wav_path, wf.getnframes() / wf.getframerate()
@@ -145,7 +153,7 @@ def main():
     for i, spec in enumerate(SEGMENTS):
         frame_png = render_segment(spec, i)
         rendered.append(frame_png)
-        wav_path, duration = ensure_narration(i, spec["narration"])
+        wav_path, duration = ensure_narration(i, spec["narration"], ffmpeg)
         durations.append(duration)
         seg_mp4 = OUT_DIR / f"segment-{i}.mp4"
         run_ffmpeg([
